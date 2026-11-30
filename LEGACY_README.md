@@ -51,6 +51,9 @@ const token = await sdk.auth.login({
 console.log(token);
 ```
 
+Error handling
+API errors are returned, not thrown: `{ success: false, error, status }`. Non-2xx responses carry `details` when the API returns one. Connector tokens get 429 `CONNECTOR_CAP_EXCEEDED` (`details.code`, with `cap`, `limit` and `retryAfterSeconds`) or 503 `CONNECTOR_CAP_UNAVAILABLE` (with `retryAfterSeconds`). Wait `details.retryAfterSeconds` before retrying.
+
 Features
 Full support for Signal House API v2
 Integrated Axios with standardized returns

@@ -20,9 +20,30 @@ const REQUEST_TIMEOUT_MS = 30000;
 
 /**
  * The envelope every domain method resolves to. Non-2xx responses never reject; check `success` first.
+ * An error envelope carries `details` when the API error body has one, for example `details.code` and
+ * `details.retryAfterSeconds` on a connector cap response.
  * @template T
- * @typedef {{ success: true, data: T, status: number } | { success: false, error: string|Object, status: number|null }} SdkResponse
+ * @typedef {{ success: true, data: T, status: number } | { success: false, error: string|Object, status: number|null, details?: Object|Array }} SdkResponse
  */
+
+/**
+ * Decodes a binary error body (ArrayBuffer, Buffer/typed array or Blob from a binary responseType request) as JSON so
+ * its `details` can be read. Non-binary bodies are returned unchanged.
+ * @async
+ * @param {*} data - The axios error response body.
+ * @returns {Promise<*>} - The parsed JSON body, the original body when it is not binary, or null when it is not JSON.
+ */
+async function parseBinaryErrorBody(data) {
+	let text;
+	if (data instanceof ArrayBuffer || ArrayBuffer.isView(data)) text = new TextDecoder().decode(data);
+	else if (typeof Blob !== "undefined" && data instanceof Blob) text = await data.text();
+	else return data;
+	try {
+		return JSON.parse(text);
+	} catch {
+		return null;
+	}
+}
 
 // Main SDK Class (SignalHouseSDK.js)
 import { Auth } from "./domains/Auth.js";
@@ -147,7 +168,7 @@ export class SignalHouseSDK {
 
 			// Non-2xx responses, plus timeouts and network failures (no `error.response` at all) - those
 			// get a clear message here rather than surfacing axios's internal error.message verbatim.
-			(error) => {
+			async (error) => {
 				if (!error.response) {
 					const isTimeout = error.code === "ECONNABORTED" || /timeout/i.test(error.message || "");
 					return {
@@ -156,11 +177,15 @@ export class SignalHouseSDK {
 						status: null,
 					};
 				}
-				return {
+				const data = error.response.data;
+				const result = {
 					success: false,
 					error: error.response?.data?.message || error.response?.data || error.message || 500,
 					status: error.response?.status || error.response?.data || null,
 				};
+				const body = await parseBinaryErrorBody(data);
+				if (body && typeof body === "object" && "details" in body) result.details = body.details;
+				return result;
 			},
 		);
 

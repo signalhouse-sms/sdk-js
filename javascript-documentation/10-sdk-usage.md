@@ -1085,9 +1085,12 @@ The SDK uses a standardized response format for all API calls. Errors are **not 
 {
   success: false,
   error: "Error message or error object from the API",
-  status: 400 // HTTP status code
+  status: 400, // HTTP status code
+  details: { /* present only when the API error body has a details field */ }
 }
 ```
+
+Non-2xx responses carry `details` when the API returns one. Connector tokens get `429` with `details.code` `CONNECTOR_CAP_EXCEEDED` (and `details.cap`, `details.limit`, `details.retryAfterSeconds`) or `503` with `details.code` `CONNECTOR_CAP_UNAVAILABLE` (and `details.retryAfterSeconds`). Wait `details.retryAfterSeconds` before retrying.
 
 ### Recommended Pattern
 
