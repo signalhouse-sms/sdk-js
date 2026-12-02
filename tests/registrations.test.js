@@ -103,6 +103,18 @@ test("registration submission sends the generic envelope with the type's data an
 	}
 });
 
+test("registration submission sends complianceScanId at the top level only when it is set", async () => {
+	const { client, calls } = captureClient();
+	const input = {
+		region: "GB", type: "VIRTUAL_LONG_CODE", subgroupId: "S0000001",
+		capabilities: ["SMS"], data: { quantity: 1, useCases: ["Support"] },
+	};
+	await new Registrations(client).createRegistration({ ...input, complianceScanId: "SCAN-1" });
+	assert.deepEqual(calls[0].request.body, { ...input, complianceScanId: "SCAN-1" });
+	await new Registrations(client).createRegistration({ ...input, complianceScanId: undefined });
+	assert.equal("complianceScanId" in calls[1].request.body, false);
+});
+
 test("a GB alphanumeric sender ID submission posts its data unchanged", async () => {
 	const { client, calls } = captureClient();
 	const input = {

@@ -73,13 +73,31 @@ export class Users {
 				 * @param {string} [params.search] - Search users by email (case-insensitive)
 				 * @param {string} [params.sortBy] - Field to sort by (createdAt, email, activeGroupId, companyName, status, _id)
 				 * @param {string} [params.sortOrder] - Sort direction (asc, desc)
+				 * @param {string|Array<string>} [params.groupIds] - Only users whose active group is one of these group IDs
+				 * @param {string|Array<string>} [params.subgroupIds] - Only users whose active group is the parent group of one of these subgroup IDs
+				 * @param {string|Array<string>} [params.status] - Only users with one of these statuses (active, inactive)
+				 * groupIds, subgroupIds and status cannot be combined with email; the API rejects that with a 400.
 				 * @param {RequestOptions} [params.options] - Additional options for the request
 				 * @returns {Promise<SdkResponse<any>>} - A promise that resolves to the list of users
 				 */
-				getUsers: async ({ email, userType, page, limit, search, sortBy, sortOrder, options = {} }) => {
-					const filters = { email, userType, page, limit, search, sortBy, sortOrder };
+				getUsers: async ({ email, userType, page, limit, search, sortBy, sortOrder, groupIds, subgroupIds, status, options = {} }) => {
+					const filters = { email, userType, page, limit, search, sortBy, sortOrder, groupIds, subgroupIds, status };
 					const queryString = this.client._getQueryString(filters);
 					return this.client(`/user${queryString}`, { method: "GET", ...options });
+				},
+
+				/**
+				 * Get the group and subgroup options for the admin users list filters, bounded and searchable.
+				 * @roles signalhouse
+				 * @param {Object} [params] - The parameters for getting the filter options
+				 * @param {string} [params.search] - 3 to 100 characters matched against group and subgroup IDs and names
+				 * @param {number} [params.limit] - Maximum options of each kind (1 to 100, default 25)
+				 * @param {RequestOptions} [params.options] - Additional options for the request
+				 * @returns {Promise<SdkResponse<{groups: Array<{groupId: string, groupName: string}>, subgroups: Array<{subgroupId: string, subgroupName: string, groupId: string}>}>>} - A promise that resolves to the filter options
+				 */
+				getUserFilterOptions: async ({ search, limit, options = {} } = {}) => {
+					const queryString = this.client._getQueryString({ search, limit });
+					return this.client(`/user/filter-options${queryString}`, { method: "GET", ...options });
 				},
 
 				/**
@@ -111,11 +129,14 @@ export class Users {
 	 * @param {string} [params.search] - Search users by email (case-insensitive)
 	 * @param {string} [params.sortBy] - Field to sort by (createdAt, email, activeGroupId, companyName, status, _id)
 	 * @param {string} [params.sortOrder] - Sort direction (asc, desc)
+	 * @param {string|Array<string>} [params.groupIds] - Staff-only, without id or groupId (the API rejects that with a 400): only users whose active group is one of these group IDs
+	 * @param {string|Array<string>} [params.subgroupIds] - Staff-only, without id or groupId: only users whose active group is the parent group of one of these subgroup IDs
+	 * @param {string|Array<string>} [params.status] - Staff-only, without id or groupId: only users with one of these statuses (active, inactive)
 	 * @param {RequestOptions} [params.options] - Additional options for the request
 	 * @returns {Promise<SdkResponse<any>>} - A promise that resolves to the list of users
 	 */
-	async getUsers({ id, groupId, userType, page, limit, search, sortBy, sortOrder, options = {} }) {
-		const filters = { id, groupId, userType, page, limit, search, sortBy, sortOrder };
+	async getUsers({ id, groupId, userType, page, limit, search, sortBy, sortOrder, groupIds, subgroupIds, status, options = {} }) {
+		const filters = { id, groupId, userType, page, limit, search, sortBy, sortOrder, groupIds, subgroupIds, status };
 		const queryString = this.client._getQueryString(filters);
 		return this.client(`/user${queryString}`, { method: "GET", ...options });
 	}

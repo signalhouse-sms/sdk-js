@@ -54,7 +54,7 @@ Integrated Axios with standardized returns
 Lightweight and tree-shakeable
 
 Documentation
-For full API reference and advanced usage, visit https://app2.signalhouse.io/docs
+For full API reference and advanced usage, visit https://docs.signalhouse.io
 
 License
 ISC © Signal House

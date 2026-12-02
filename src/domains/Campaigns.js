@@ -38,6 +38,7 @@
  * @property {string} [embeddedLinkSample] - A sample of the embedded link used in the campaign (optional, must be at most 255 characters)
  * @property {string[]} [sampleMediaIds] - Up to 5 mediaIds from uploadSampleMedia: sample MMS media shown to carrier and TCR reviewers (10DLC only)
  * @property {Array<string>} phoneNumbers - An array of phone numbers associated with the campaign (required, each number must be at least 10 digits and contain only digits, a maximum of 5000 numbers is allowed)
+ * @property {string} [complianceScanId] - Optional id of the website compliance scan run before submitting (at most 64 characters). Stored for Signal House registration analytics and never sent to a registrar or carrier
  */
 
 /**
@@ -110,6 +111,7 @@
  * @property {string} [tag] - A tag for the campaign (optional, at most 255 characters)
  * @property {boolean} [autoRenewal=true] - Whether the campaign should auto-renew (optional, defaults to true)
  * @property {Array<string>} phoneNumbers - The Toll-Free numbers to assign to the campaign (required, 1 up to the brand's tollFree.maxNumbersPerCampaign and at most 5, each at least 10 digits and digits only). The numbers must be on the brand's toll-free carrier, or the campaign is refused. Numbers are locked to the campaign once assigned and cannot be moved or added afterward.
+ * @property {string} [complianceScanId] - Optional id of the website compliance scan run before submitting (at most 64 characters). Stored for Signal House registration analytics and never sent to a registrar or carrier
  */
 
 /**
@@ -140,6 +142,7 @@
  * @property {string} sample3 - Sample message 3 (required, 20-1024 characters)
  * @property {string} [tag] - A tag for the campaign (optional, at most 255 characters)
  * @property {ShortCodeDetails} shortCode - The Short Code campaign details (required)
+ * @property {string} [complianceScanId] - Optional id of the website compliance scan run before submitting (at most 64 characters). Stored for Signal House registration analytics and never sent to a registrar or carrier
  */
 
 export class Campaigns {

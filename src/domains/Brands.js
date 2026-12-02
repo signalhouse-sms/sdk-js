@@ -38,6 +38,7 @@
  * @property {Array<string>} [tag] - An array of tags to associate with the brand
  * @property {boolean} [mock] - Whether to register the brand in TCR's mock environment instead of the live registry. TCR is still called and the mock brand auto-approves, so it does not exercise the rejection states a live registration can hit. Brand creation is not billed; campaign registration and number purchase are still billed as normal
  * @property {string} [businessContactEmail] - The email address of the business contact for the brand (required if entityType is PUBLIC_PROFIT or NON_PROFIT)
+ * @property {string} [complianceScanId] - Optional id of the website compliance scan run before submitting (at most 64 characters). Stored for Signal House registration analytics and never sent to a registrar or carrier
  */
 
 /**
@@ -123,6 +124,7 @@
  * @property {string} [termsAndConditionsLink] - A URL linking to the terms and conditions for the brand (optional, valid URL, at most 255 characters)
  * @property {string} [landingId] - The ID of the landing page associated with the brand (optional)
  * @property {string} [country] - The country code of the primary contact for the brand (optional, 2-letter code; when "US", state must be a valid 2-letter US state code)
+ * @property {string} [complianceScanId] - Optional id of the website compliance scan run before submitting (at most 64 characters). Stored for Signal House registration analytics and never sent to a registrar or carrier
  */
 
 /**
@@ -146,6 +148,7 @@
  * @property {string} lastName - The contact's last name.
  * @property {string} website - The company website URL.
  * @property {{ businessRegistrationType: string, legalEntityType: string, taxId: string, countryCode: string, supportPhone: string }} shortCode - Short Code registration details.
+ * @property {string} [complianceScanId] - Optional id of the website compliance scan run before submitting (at most 64 characters). Stored for Signal House registration analytics and never sent to a registrar or carrier.
  */
 
 export class Brands {

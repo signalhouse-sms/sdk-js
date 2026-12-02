@@ -57,7 +57,7 @@ export class Auth {
 	 * @param {string} params.password - The user's password
 	 * @param {string} [params.deviceToken] - A trusted-device token from an earlier verifyTwoFactorChallenge; skips 2FA while valid
 	 * @param {RequestOptions} [params.options] - Additional options for the request
-	 * @returns {Promise<SdkResponse<any>>} The response from the server: { token }, or { mfaRequired: true, challengeId, methods, primaryMethod, hasBackupCodes } when the account has 2FA on; or { token, twoFactorSetupRequired: true } (a setup-only session) when the user's group requires 2FA and they haven't turned it on
+	 * @returns {Promise<SdkResponse<any>>} The response from the server: { token, role } (role is the signed-in user's role, for feature-gating), or { mfaRequired: true, challengeId, methods, primaryMethod, hasBackupCodes } when the account has 2FA on; or { token, role, twoFactorSetupRequired: true } (a setup-only session) when the user's group requires 2FA and they haven't turned it on
 	 */
 	async login({ email, password, deviceToken, options = {} }) {
 		return this.client(`/auth`, { method: "POST", body: { email, password, deviceToken }, ...options });

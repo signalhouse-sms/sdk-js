@@ -836,7 +836,7 @@ await signalHouse.subscriptions.unsubscribe({
 
 | Method | Parameters | Description |
 |--------|-----------|-------------|
-| `getUsers` | `{ id, groupId, userType }` | List users with filters |
+| `getUsers` | `{ id, groupId, userType, page, limit, search, sortBy, sortOrder, groupIds, subgroupIds, status }` | List users with filters (`groupIds`, `subgroupIds`, `status` are Signal House staff only) |
 | `createUser` | `{ data }` | Create a new user |
 | `createServiceUser` | `{ data }` | Create a service user (API key) |
 | `updateUser` | `{ id, data }` | Update user information |

@@ -436,19 +436,36 @@ export class Numbers {
   /**
    * Assign phone numbers to a campaign by providing the campaign ID and a list of phone numbers to assign.
    * Numbers that are not found, already RELEASED, currently being released (transient PENDING_RELEASE
-   * status), already assigned to a different campaign, on a mismatched DCA, or (for a 10DLC campaign
-   * without a number pool) beyond the remaining 49-number-per-campaign limit are not queued - each is
-   * reported back individually in `skipped` instead of failing the whole request. A Toll-Free campaign
-   * whose brand reports `tollFree.maxNumbersPerCampaign` as 1 holds one number: a request that would give
-   * it a second is refused with a 400 and nothing is queued.
+   * status), already assigned to a different campaign, on a mismatched DCA, on an Infobip Toll-Free
+   * campaign that is not yet ACTIVE, or (for a 10DLC campaign without a number pool) beyond the remaining
+   * 49-number-per-campaign limit are not queued - each is reported back individually in `skipped` instead
+   * of failing the whole request. A Toll-Free campaign whose brand reports
+   * `tollFree.maxNumbersPerCampaign` as 1 holds one number: a request that would give it a second resolves
+   * `{ success: false }` with a 400 and no `details`.
+   * Numbers on an Infobip Toll-Free campaign that is not yet ACTIVE (PENDING_DELETE and EXPIRED campaigns
+   * instead resolve `{ success: false }` for the whole request, with a 400 and no `details`) are skipped
+   * individually: every number not already skipped for another reason is reported in `skipped`, and one
+   * NUMBER_ASSIGNMENT_FAILED event lists them with the reason "campaign {campaignId} is an Infobip
+   * Toll-Free campaign that is not yet ACTIVE (status: {status})". The check runs again when a queued
+   * number actually executes: if the campaign has stopped being ACTIVE by then, the still-eligible queued
+   * numbers are not assigned, and one NUMBER_ASSIGNMENT_FAILED event lists them with the reason "campaign
+   * is an Infobip Toll-Free campaign that is not yet ACTIVE (status: {status})".
+   * If every provided number ends up skipped for one of the per-number reasons above, or none fit the
+   * campaign's remaining 49-number capacity, the call resolves `{ success: false }` with a 400 instead of
+   * a 202 with an empty `queued` array, so a caller can't mistake an all-skipped request for success - in
+   * both of these cases only, `details` carries the same `{ queued: [], skipped }` breakdown a partial
+   * success would have returned. Other failures - none of the submitted numbers exist in the account, the
+   * campaign is not found, or the campaign is in a terminal state (PENDING_DELETE/EXPIRED) - also resolve
+   * `{ success: false }` with a 400 or 404, but carry no `details.skipped`, since no per-number evaluation
+   * ran.
    * @async
    * @roles api, admin, developer, billing, user
    * @param {Object} params - The parameters for assigning phone numbers to a campaign
    * @param {string} params.campaignId - The ID of the campaign to assign phone numbers to
    * @param {string[]} params.phoneNumbers - The list of phone numbers to assign to the campaign
    * @param {RequestOptions} [params.options] - Additional options for the request
-   * @throws {Error} Throws an error if the campaignId or phoneNumbers parameter is missing, if none of the phone numbers exist in the account, or if the campaign is not found or in a terminal state
-   * @returns {Promise<SdkResponse<any>>} A promise that resolves to `{ Message, queued, skipped }` - `queued` numbers were sent for assignment; `skipped` numbers were rejected (not found, RELEASED, currently being released, already assigned to a campaign, cross-DCA mismatch, or over the 49-number limit).
+   * @throws {Error} Throws an error only for a missing campaignId or phoneNumbers parameter (client-side validation, before any request is sent). Every server-side rejection - no matching numbers, campaign not found, terminal campaign state, or an all-skipped request - resolves normally with `success: false`; it does not throw.
+   * @returns {Promise<SdkResponse<any>>} A promise that resolves to `{ success: true, data: { Message, queued, skipped }, status: 202 }` when at least one number queues - `queued` numbers were sent for assignment; `skipped` numbers were rejected (not found, RELEASED, currently being released, already assigned to a campaign, cross-DCA mismatch, an Infobip Toll-Free campaign that is not yet ACTIVE, or over the 49-number limit). Any rejection, including an all-skipped request, resolves `{ success: false, error, status, details? }` instead - callers must check `success` to detect a failed assignment rather than relying on a throw or a catch block.
    */
   async assignPhoneNumberToCampaign({ campaignId, phoneNumbers, options = {} }) {
     this.client._require({ campaignId, phoneNumbers });

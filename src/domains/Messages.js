@@ -88,8 +88,9 @@ export class Messages {
 	 * @param {string} [params.billingClass] - Filter by RCS billing class (RICH, RICH_MEDIA)
 	 * @param {string} [params.deliveredChannel] - Filter by the channel that delivered an RCS message (rcs, sms, mms)
 	 * @param {boolean} [params.isTest] - true for RCS test messages only, false to leave them out
+	 * @param {boolean} [params.includeTotal] - When true, the response is `{ data, total, page, limit, totalPages, totalExact, partial, countError }` instead of the array. `total` is the number of messages the filters match, counted on the analytics mirror, which can trail the list by seconds, so totalExact is false, except with id, where it is true (total 1, or 0 when no message matches); it is null with `countError` "FILTER_NOT_COUNTABLE" when senderPhoneNumber or recipientPhoneNumber is set, or "COUNT_UNAVAILABLE" when the count could not run, and `partial` is true when startDate is before 2026-01-12, the first day the count covers
 	 * @param {RequestOptions} [params.options] - Additional options for the request
-	 * @returns {Promise<SdkResponse<any>>} - A promise that resolves to the list of messages. Inbound messages also carry
+	 * @returns {Promise<SdkResponse<any>>} - A promise that resolves to the list of messages, or the includeTotal envelope. Inbound messages also carry
 	 * sentimentScore (-100..100, null when unscored), sentimentLabel ("positive"|"neutral"|"negative", null when
 	 * sentimentScore is null) and sentimentScoredAt. Outbound messages are never scored.
 	 * Inbound messages also carry inReplyToMessageId: the message the reply answers, absent when there is none. If that
@@ -129,9 +130,10 @@ export class Messages {
 		billingClass,
 		deliveredChannel,
 		isTest,
+		includeTotal,
 		options = {},
 	}) {
-		const filters = { id, campaignId, brandId, subgroupId, groupId, registrationId, phoneNumber, senderPhoneNumber, recipientPhoneNumber, status, direction, messageType, channel, region, regionScopes, matchAny, carrier, sentimentLabel, errorCode, startDate, endDate, sortField, sortOrder, page, limit, dateBounds, templateId, templateVersion, bulkId, fallbackReason, billingClass, deliveredChannel, isTest };
+		const filters = { id, campaignId, brandId, subgroupId, groupId, registrationId, phoneNumber, senderPhoneNumber, recipientPhoneNumber, status, direction, messageType, channel, region, regionScopes, matchAny, carrier, sentimentLabel, errorCode, startDate, endDate, sortField, sortOrder, page, limit, dateBounds, templateId, templateVersion, bulkId, fallbackReason, billingClass, deliveredChannel, isTest, includeTotal };
 		const queryString = this.client._getQueryString(withRegionScopes(filters));
 		return this.client(`/message${queryString}`, { method: "GET", ...options });
 	}
@@ -420,11 +422,12 @@ export class Messages {
 	 * @param {("day"|"exact")} [params.dateBounds] - Which contract binds startDate/endDate. "day": each bound is widened to its whole UTC day. "exact": a timestamp is bound as the instant it names and a bare date is its whole UTC day. Omitted: "day".
 	 * @param {string|string[]} [params.region] - ISO-2 country filter: US, GB or CA (any case of UK/GB/GBR/United Kingdom is accepted for GB); one value, an array, or a comma-separated string; omitted = every region.
 	 * @param {Object[]|string} [params.regionScopes] - Array of OR-ed branches `{ region, channels, brandId?, campaignId?, phoneNumber? }` (channels among tenDLC, virtualLongCode, tollFree, shortCode, p2p); `[]` matches nothing. Sent as JSON unless already a string.
+	 * @param {boolean} [params.includeTotal] - When true, the response is `{ data, total, page, limit, totalPages, totalExact, partial, countError }` instead of the array. `total` is the number of records (counted in a separate read, so totalExact is false; keep paging while a page is full) the filters match, or null with `countError` "COUNT_UNAVAILABLE" when the count could not run
 	 * @param {RequestOptions} [params.options] - Additional options for the request
-	 * @returns {Promise<SdkResponse<any>>} - A promise that resolves to the paginated DNC records. Each record carries senderPhoneNumber — the first business number that received the opt-out (set once, never changed by a later STOP or a campaign move; the same value as phoneNumber) — optOutKeyword — the normalized keyword that revoked consent (e.g. "stop", "opt out"; a repeat opt-out records the most recent word), null for opt-outs recorded before keyword capture shipped — and carrierFamily, the resolved carrier family of the recipient number (Default, ATT, TMobile, Verizon, USCellular, GoogleVoice, ClearSky, Interop, RogueMobile, Standard, IceWireless, Bell, Rogers, Telus, Videotron, SaskTel, Eastlink, Fibernetics), copied from the inbound message that triggered the opt-out. campaignId is null on subgroup-scoped records (non-US recipients).
+	 * @returns {Promise<SdkResponse<any>>} - A promise that resolves to the paginated DNC records, or the includeTotal envelope. Each record carries senderPhoneNumber — the first business number that received the opt-out (set once, never changed by a later STOP or a campaign move; the same value as phoneNumber) — optOutKeyword — the normalized keyword that revoked consent (e.g. "stop", "opt out"; a repeat opt-out records the most recent word), null for opt-outs recorded before keyword capture shipped — and carrierFamily, the resolved carrier family of the recipient number (Default, ATT, TMobile, Verizon, USCellular, GoogleVoice, ClearSky, Interop, RogueMobile, Standard, IceWireless, Bell, Rogers, Telus, Videotron, SaskTel, Eastlink, Fibernetics), copied from the inbound message that triggered the opt-out. campaignId is null on subgroup-scoped records (non-US recipients).
 	 */
-	async getDncRecords({ groupId, subgroupId, brandId, campaignId, registrationId, phoneNumber, carrier, startDate, endDate, page, limit, sortField, sortOrder, channel, region, regionScopes, dateBounds, options = {} }) {
-		const filters = { groupId, subgroupId, brandId, campaignId, registrationId, phoneNumber, carrier, startDate, endDate, page, limit, sortField, sortOrder, channel, region, regionScopes, dateBounds };
+	async getDncRecords({ groupId, subgroupId, brandId, campaignId, registrationId, phoneNumber, carrier, startDate, endDate, page, limit, sortField, sortOrder, channel, region, regionScopes, dateBounds, includeTotal, options = {} }) {
+		const filters = { groupId, subgroupId, brandId, campaignId, registrationId, phoneNumber, carrier, startDate, endDate, page, limit, sortField, sortOrder, channel, region, regionScopes, dateBounds, includeTotal };
 		const queryString = this.client._getQueryString(withRegionScopes(filters));
 		return this.client(`/message/dnc${queryString}`, { method: "GET", ...options });
 	}

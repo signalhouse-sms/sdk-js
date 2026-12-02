@@ -240,6 +240,17 @@ test("getMessages forwards the RCS filters", async () => {
 	assert.deepEqual(params(calls[0].path), { groupId: "G1", startDate: "2026-11-01", endDate: "2026-11-02", templateId: "T1", templateVersion: "3", bulkId: "B1", fallbackReason: "TTL_EXPIRED", billingClass: "RICH", deliveredChannel: "sms", isTest: "false" });
 });
 
+test("includeTotal is serialized for getMessages and getDncRecords", async () => {
+	const { client, multipartClient, calls } = captureClients();
+	const messages = new Messages(client, multipartClient, false);
+	await messages.getMessages({ groupId: "G1", includeTotal: true });
+	assert.equal(pathname(calls[0].path), "/message");
+	assert.deepEqual(params(calls[0].path), { groupId: "G1", includeTotal: "true" });
+	await messages.getDncRecords({ groupId: "G1", includeTotal: true });
+	assert.equal(pathname(calls[1].path), "/message/dnc");
+	assert.deepEqual(params(calls[1].path), { groupId: "G1", includeTotal: "true" });
+});
+
 const FIXTURES = new URL("../../fixtures/rcs/requests.json", import.meta.url);
 
 test("every case in the shared corpus produces its request", { skip: existsSync(FIXTURES) ? false : "the corpus lives in the monorepo" }, async () => {
@@ -252,4 +263,69 @@ test("every case in the shared corpus produces its request", { skip: existsSync(
 		assert.deepEqual(params(calls[0].path), request.query ?? {}, name);
 		assert.deepEqual(wire(calls[0].request.body ?? {}), request.body ?? {}, name);
 	}
+});
+
+test("rcs.admin exists only with enableAdmin, and leaves agents and messages alone", () => {
+	const { client, multipartClient } = captureClients();
+	assert.equal(new Rcs(client, multipartClient).admin, undefined);
+	assert.equal(new SignalHouseSDK({ apiKey: "test", baseUrl: "https://example.invalid" }).rcs.admin, undefined);
+	const sdk = new SignalHouseSDK({ apiKey: "test", baseUrl: "https://example.invalid", enableAdmin: true });
+	assert.deepEqual(Object.keys(sdk.rcs.admin), [
+		"getLaunchRecordingSamples", "setLaunchRecordingSamples", "startLaunchRecording", "startLaunchVideoUpload", "getLaunchRecording", "sendLaunchRecordingStep",
+		"completeLaunchRecording", "cancelLaunchRecording", "getLaunchRecordingUpload", "completeLaunchRecordingUpload",
+	]);
+	assert.ok(sdk.rcs.agents instanceof RcsAgents);
+	assert.ok(sdk.rcs.messages instanceof RcsMessages);
+});
+
+test("admin launch-recording samples read and replace the links on the agent", async () => {
+	const { client, multipartClient, calls } = captureClients();
+	const admin = new Rcs(client, multipartClient, true).admin;
+	await admin.getLaunchRecordingSamples({ agentId: AGENT });
+	assert.equal(calls[0].path, `/rcs/agent/${AGENT}/launch-recording-samples`);
+	assert.equal(calls[0].request.method, "GET");
+	const samples = [{ index: 0, templateId: "tmpl_1", variables: { name: "Sam" }, trafficType: "TRANSACTION" }, { index: 1, templateId: null }];
+	await admin.setLaunchRecordingSamples({ agentId: AGENT, samples });
+	assert.equal(calls[1].path, `/rcs/agent/${AGENT}/launch-recording-samples`);
+	assert.equal(calls[1].request.method, "PUT");
+	assert.deepEqual(wire(calls[1].request.body), { samples });
+	await assert.rejects(admin.getLaunchRecordingSamples({}), /agentId/);
+	await assert.rejects(admin.setLaunchRecordingSamples({ agentId: AGENT }), /samples/);
+});
+
+test("admin launch-recording session methods hit the session routes", async () => {
+	const { client, multipartClient, calls } = captureClients();
+	const admin = new Rcs(client, multipartClient, true).admin;
+	const base = `/rcs/agent/${AGENT}/launch-recording`;
+	await admin.startLaunchRecording({ agentId: AGENT, phoneNumber: "15125550199" });
+	await admin.startLaunchVideoUpload({ agentId: AGENT });
+	await admin.getLaunchRecording({ agentId: AGENT, sessionId: "s 1" });
+	await admin.sendLaunchRecordingStep({ agentId: AGENT, sessionId: "s1", step: "SAMPLE_0" });
+	await admin.completeLaunchRecording({ agentId: AGENT, sessionId: "s1" });
+	await admin.cancelLaunchRecording({ agentId: AGENT, sessionId: "s1", options: { token: "t" } });
+	assert.deepEqual(calls.map((call) => [call.request.method, call.path]), [
+		["POST", base], ["POST", `${base}/upload`], ["GET", `${base}/s%201`], ["POST", `${base}/s1/send`], ["POST", `${base}/s1/complete`], ["DELETE", `${base}/s1`],
+	]);
+	assert.deepEqual(wire(calls[0].request.body), { phoneNumber: "15125550199" });
+	assert.equal(calls[1].request.body, undefined);
+	assert.deepEqual(wire(calls[3].request.body), { step: "SAMPLE_0" });
+	assert.equal(calls[4].request.body, undefined);
+	assert.equal(calls[5].request.token, "t");
+	await assert.rejects(admin.startLaunchRecording({ agentId: AGENT }), /phoneNumber/);
+	await assert.rejects(admin.startLaunchVideoUpload({}), /agentId/);
+	await assert.rejects(admin.getLaunchRecording({ agentId: AGENT }), /sessionId/);
+	await assert.rejects(admin.sendLaunchRecordingStep({ agentId: AGENT, sessionId: "s1" }), /step/);
+});
+
+test("admin launch-recording upload methods address the public token routes", async () => {
+	const { client, multipartClient, calls } = captureClients();
+	const admin = new Rcs(client, multipartClient, true).admin;
+	await admin.getLaunchRecordingUpload({ token: "tok/1" });
+	await admin.getLaunchRecordingUpload({ token: "tok1", contentType: "video/mp4" });
+	await admin.completeLaunchRecordingUpload({ token: "tok1" });
+	assert.equal(calls[0].path, "/rcs/launch-recording/upload/tok%2F1");
+	assert.equal(pathname(calls[1].path), "/rcs/launch-recording/upload/tok1");
+	assert.deepEqual(params(calls[1].path), { contentType: "video/mp4" });
+	assert.deepEqual([calls[2].request.method, calls[2].path], ["POST", "/rcs/launch-recording/upload/tok1/complete"]);
+	await assert.rejects(admin.getLaunchRecordingUpload({}), /token/);
 });

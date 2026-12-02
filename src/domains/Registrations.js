@@ -410,14 +410,16 @@ export class Registrations {
 	 * @param {string} params.subgroupId - Subgroup that will own the registration and any allocated numbers
 	 * @param {string[]} params.capabilities - One of the type's bundles, e.g. ["SMS"] or ["SMS", "VOICE"]
 	 * @param {Object} params.data - The type's submission fields
+	 * @param {string} [params.complianceScanId] - Optional id of the website compliance scan run before submitting (at
+	 *   most 64 characters). Stored for Signal House registration analytics and never sent to a provider; sent only when set
 	 * @param {RequestOptions} [params.options] - Additional options for the request
 	 * @returns {Promise<SdkResponse<any>>} A promise that resolves to the created registration
 	 */
-	async createRegistration({ region, type, subgroupId, capabilities, data, options = {} }) {
+	async createRegistration({ region, type, subgroupId, capabilities, data, complianceScanId, options = {} }) {
 		this.client._require({ region, type, subgroupId, capabilities, data });
 		return this.client("/registration", {
 			method: "POST",
-			body: { region, type, subgroupId, capabilities, data },
+			body: { region, type, subgroupId, capabilities, data, ...(complianceScanId === undefined ? {} : { complianceScanId }) },
 			...options,
 		});
 	}

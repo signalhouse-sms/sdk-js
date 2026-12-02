@@ -130,9 +130,10 @@ CONTRACTS  (signalHouse.contracts.admin — enableAdmin only, staff)
 AUTH  (signalHouse.auth)
 --------------------------------------------------------------------------------
   login({ email, password, deviceToken })
-    Login with email and password. Returns { token }, or { mfaRequired: true,
+    Login with email and password. Response data is { token, role } (role is the
+    signed-in user's role, for feature-gating), or { mfaRequired: true,
     challengeId, methods, primaryMethod, hasBackupCodes } when 2FA is on, or
-    { token, twoFactorSetupRequired: true } (a setup-only session) when the
+    { token, role, twoFactorSetupRequired: true } (a setup-only session) when the
     user's group requires 2FA and they haven't turned it on.
     deviceToken (from verifyTwoFactorChallenge) skips 2FA on a trusted device.
 
@@ -522,8 +523,15 @@ MESSAGES  (signalHouse.messages)
                 direction, messageType, carrier, sentimentLabel, errorCode,
                 startDate, endDate, sortField, sortOrder, page, limit,
                 templateId, templateVersion, bulkId, fallbackReason,
-                billingClass, deliveredChannel, isTest })
-    List messages with extensive filters. The last seven filter RCS messages.
+                billingClass, deliveredChannel, isTest, includeTotal })
+    List messages with extensive filters. The seven filters before includeTotal select RCS messages.
+    includeTotal (getMessages and getDncRecords, optional boolean): when true, the response is
+    { data, total, page, limit, totalPages, totalExact, partial, countError } instead of the array.
+    On getMessages, total is the number of messages the filters match, counted on the analytics mirror, which can trail the list by seconds, so totalExact is false, except with id, where it is true (total 1, or 0 when no message matches); it is null with
+    countError "FILTER_NOT_COUNTABLE" when senderPhoneNumber or recipientPhoneNumber is set, or "COUNT_UNAVAILABLE"
+    when the count could not run, and partial is true when startDate is before
+    2026-01-12, the first day the count covers. On getDncRecords, total is the number of records (counted in a separate read, so totalExact is false; keep paging while a page is full)
+    the filters match, or null with countError "COUNT_UNAVAILABLE" when the count could not run.
 
   getMessage({ id })
     GET /message/:id. Get one message of any type. An unknown ID is a 404. Required: id
@@ -591,7 +599,8 @@ TEMPLATES  (signalHouse.templates)
 --------------------------------------------------------------------------------
   Channel-generic templates under /template (today the only channel is
   "rcs"). Each template has an immutable published version and at most one
-  editable draft. Every call takes groupId. Writes apply directly (last write
+  editable draft. Every call takes groupId, whose group must have RCS
+  enabled (otherwise 403). Writes apply directly (last write
   wins); 409 codes are TEMPLATE_ARCHIVED, TEMPLATE_NAME_TAKEN, NO_DRAFT
   (publish with no draft) and DRAFT_CHANGED (publish only: the draft changed
   while it was being published; publish again). 404 while RCS is disabled
@@ -700,7 +709,7 @@ RCS AGENTS  (signalHouse.rcs.agents)
   campaign supply the company identity and consent text for the carrier
   launch. One brand or campaign can serve many agents. An agent is a
   registration (type RCS_AGENT, agentId = registrationId "RCSA" + 10
-  characters). 404 while RCS is disabled for the environment; 400 while the
+  characters). 404 while RCS is disabled for the environment; 400 on a write and 404 on a read while the
   group's rcsEnabled flag is off. To use a new brand and campaign, create the
   brand (brands.createBrand), wait until it is VERIFIED, create the campaign
   (campaigns.createCampaign), then link them.
@@ -708,8 +717,8 @@ RCS AGENTS  (signalHouse.rcs.agents)
   The agent: { agentId, groupId, subgroupId, status, registrationStatus,
   stage, brandId, brandRef, campaignId, campaignRef, links, agent, consent,
   useCase, billingCategory, defaultFallback, excludedCarriers, testers,
-  contact, testerInvites, carriers, carrierUpdate, autofill, launchable, review, redlineDiff, submittedAt,
-  approvedAt, history, createdAt, updatedAt }. launchable is true
+  contact, testerInvites, carriers, launchRequestFeedback, carrierUpdate, autofill, launchable, review, redlineDiff, submittedAt,
+  approvedAt, history, createdAt, updatedAt }. launchRequestFeedback lists what the carrier partner's reviewers asked you to change on the launch request, as [{ field, code, reason, recommendedAction }]; it is empty unless a request was sent back, rejected or expired. launchable is true
   when the launch request would be accepted now. brandRef and
   campaignRef are the linked records' _ids; brandId and campaignId are their
   current public ids (brandId is null until TCR assigns one). links = {
@@ -784,7 +793,7 @@ RCS AGENTS  (signalHouse.rcs.agents)
     OPT_IN_MSG_HELP_INSTR_MISSING, OPT_IN_MSG_RATE_DISCL_MISSING,
     REG_BRAND_IN_OPT_IN_CONF_MESSAGE_MISSING, HELP_BRAND_NAME_MISSING,
     HELP_SUPP_CONTACT_MISSING, OPT_OUT_BRAND_NAME_MISSING,
-    OPT_OUT_NO_CESSATION_CONF, SAMPLE_MSG_BRAND_NAME_MISSING,
+    OPT_OUT_NO_CESSATION_CONF,
     SAMPLE_RATE_DISCL_MISSING, SAMPLE_HAS_PUBLIC_URL_SHORTENER. The brand-name
     rules look for the brand's display name. 403 GROUP_UNVERIFIED and
     GROUP_REJECTED as on submit.
@@ -1075,8 +1084,12 @@ SUBSCRIPTIONS  (signalHouse.subscriptions)
 
 USERS  (signalHouse.users)
 --------------------------------------------------------------------------------
-  getUsers({ id, groupId, userType })
-    List users with filters.
+  getUsers({ id, groupId, userType, page, limit, search, sortBy, sortOrder, groupIds, subgroupIds, status })
+    List users with filters. groupIds, subgroupIds and status are staff only.
+
+  admin.getUserFilterOptions({ search, limit })   (enableAdmin, staff only)
+    Bounded, searchable group and subgroup options for the admin users list filters.
+    Returns { groups: [{ groupId, groupName }], subgroups: [{ subgroupId, subgroupName, groupId }] }.
 
   createUser({ data })
     Create a new user.
@@ -1342,10 +1355,13 @@ currency, setupAmount, monthlyAmount, totalSetupAmount, totalMonthlyAmount, etaD
 one quote per bundle. Amounts are integer microdollars; setupAmount and monthlyAmount
 are per number, the totals are for the quantity. There is no quote version to pass back.
 
-createRegistration({ region, type, subgroupId, capabilities, data })
+createRegistration({ region, type, subgroupId, capabilities, data, complianceScanId })
 calls POST /registration and returns the registration (201). capabilities is one of the
 type's bundles; pass options.idempotencyKey to make a retry safe (see IDEMPOTENT
-REQUESTS). data is the type's submission shape. Worked example, the UK
+REQUESTS). data is the type's submission shape. complianceScanId is optional: the id of
+the website compliance scan run before submitting, stored for Signal House analytics
+and never sent to a provider. Brand and campaign creates accept the same optional
+complianceScanId field in brandData / campaignData. Worked example, the UK
 Virtual Long Code (region "GB", type "VIRTUAL_LONG_CODE", capabilities ["SMS"] or
 ["SMS","VOICE"]): data = { quantity (1-100), useCases (1-10 descriptions), voice }.
 voice is required exactly when capabilities include VOICE and is the carrier's voice

@@ -593,8 +593,184 @@ export class RcsMessages {
  * RCS (Google RBM) resources. Templates for RCS live under `templates`.
  */
 export class Rcs {
-	constructor(client, multipartClient) {
+	/**
+	 * @param {*} client - The JSON request client
+	 * @param {*} multipartClient - The multipart request client
+	 * @param {boolean} [enableAdmin] - Whether the portal-only methods under `admin` are available
+	 */
+	constructor(client, multipartClient, enableAdmin = false) {
+		this.client = client;
+		this.enableAdmin = enableAdmin;
 		this.agents = new RcsAgents(client, multipartClient);
 		this.messages = new RcsMessages(client);
+
+		// Hidden Admin namespace INSIDE the domain: the portal's guided launch-video recording. 404 while the
+		// environment's RCS switch is off.
+		if (enableAdmin) {
+			this.admin = {
+				/**
+				 * Read which of the agent's message examples are linked to a template for the guided launch recording.
+				 * One entry per `consent.messageExamples` entry, in the same order.
+				 * @async
+				 * @roles api, admin, developer, billing, user
+				 * @param {Object} params - The read
+				 * @param {string} params.agentId - The agent ID
+				 * @param {RequestOptions} [params.options] - Additional options for the request
+				 * @returns {Promise<SdkResponse<any>>} A promise that resolves to `{ agentId, useCase, samples }`
+				 */
+				getLaunchRecordingSamples: async ({ agentId, options = {} }) => {
+					this.client._require({ agentId });
+					return this.client(`/rcs/agent/${encodeURIComponent(agentId)}/launch-recording-samples`, { method: "GET", ...options });
+				},
+
+				/**
+				 * Replace the template links on the agent's message examples. A link sends that published template, with its
+				 * variables, in place of the example's text during the guided launch recording, and the launch request sends that
+				 * template's text, rendered with the same variables, as the example. It does not edit the stored examples. An
+				 * agent that cannot be edited in its current state refuses a change (409 `AGENT_NOT_EDITABLE`); a list equal to
+				 * the stored one is accepted and writes nothing. An edit that changes the message examples removes every link.
+				 * @async
+				 * @roles api, admin, developer, billing, user
+				 * @param {Object} params - The write
+				 * @param {string} params.agentId - The agent ID
+				 * @param {Array<{ index: number, templateId: string|null, variables?: Object<string, string>, trafficType?: ("TRANSACTION"|"PROMOTION"|null) }>} params.samples - The whole list of links; `templateId: null` clears one
+				 * @param {RequestOptions} [params.options] - Additional options for the request
+				 * @returns {Promise<SdkResponse<any>>} A promise that resolves to `{ agentId, useCase, samples }`
+				 */
+				setLaunchRecordingSamples: async ({ agentId, samples, options = {} }) => {
+					this.client._require({ agentId, samples });
+					return this.client(`/rcs/agent/${encodeURIComponent(agentId)}/launch-recording-samples`, { method: "PUT", body: { samples }, ...options });
+				},
+
+				/**
+				 * Start a guided launch-recording session with one of the agent's approved testers. A live session for the
+				 * agent is cancelled. 409 with `details.blockers` when the agent, the tester or the consent text is not ready.
+				 * @async
+				 * @roles api, admin, developer, billing, user
+				 * @param {Object} params - The session
+				 * @param {string} params.agentId - The agent ID
+				 * @param {string} params.phoneNumber - An approved tester's number, digits without the +
+				 * @param {RequestOptions} [params.options] - Additional options for the request
+				 * @returns {Promise<SdkResponse<any>>} A promise that resolves to `{ session }`
+				 */
+				startLaunchRecording: async ({ agentId, phoneNumber, options = {} }) => {
+					this.client._require({ agentId, phoneNumber });
+					return this.client(`/rcs/agent/${encodeURIComponent(agentId)}/launch-recording`, { method: "POST", body: { phoneNumber }, ...options });
+				},
+
+				/**
+				 * Start a direct launch-video upload session without a guided recording script. Returns an upload-only
+				 * session (`mode: "upload"`) whose upload token accepts an MP4 or MOV video via the public upload routes
+				 * and saves it to `consent.launchVideoUrl` through `completeLaunchRecording`.
+				 * @async
+				 * @roles api, admin, developer, billing, user
+				 * @param {Object} params - The upload session
+				 * @param {string} params.agentId - The agent ID
+				 * @param {RequestOptions} [params.options] - Additional options for the request
+				 * @returns {Promise<SdkResponse<any>>} A promise that resolves to `{ session }`
+				 */
+				startLaunchVideoUpload: async ({ agentId, options = {} }) => {
+					this.client._require({ agentId });
+					return this.client(`/rcs/agent/${encodeURIComponent(agentId)}/launch-recording/upload`, { method: "POST", ...options });
+				},
+
+				/**
+				 * Read a launch-recording session: each step's state, the upload and, once accepted, the video URL.
+				 * 404 when the session is unknown, cancelled or expired.
+				 * @async
+				 * @roles api, admin, developer, billing, user
+				 * @param {Object} params - The read
+				 * @param {string} params.agentId - The agent ID
+				 * @param {string} params.sessionId - The session ID
+				 * @param {RequestOptions} [params.options] - Additional options for the request
+				 * @returns {Promise<SdkResponse<any>>} A promise that resolves to `{ session }`
+				 */
+				getLaunchRecording: async ({ agentId, sessionId, options = {} }) => {
+					this.client._require({ agentId, sessionId });
+					return this.client(`/rcs/agent/${encodeURIComponent(agentId)}/launch-recording/${encodeURIComponent(sessionId)}`, { method: "GET", ...options });
+				},
+
+				/**
+				 * Send one scripted message of the session to the tester: the opt-in confirmation or a sample.
+				 * 409 when that step was already sent.
+				 * @async
+				 * @roles api, admin, developer, billing, user
+				 * @param {Object} params - The send
+				 * @param {string} params.agentId - The agent ID
+				 * @param {string} params.sessionId - The session ID
+				 * @param {string} params.step - The step key: `CONFIRMATION` or `SAMPLE_<index>`
+				 * @param {RequestOptions} [params.options] - Additional options for the request
+				 * @returns {Promise<SdkResponse<any>>} A promise that resolves to `{ session }`
+				 */
+				sendLaunchRecordingStep: async ({ agentId, sessionId, step, options = {} }) => {
+					this.client._require({ agentId, sessionId, step });
+					return this.client(`/rcs/agent/${encodeURIComponent(agentId)}/launch-recording/${encodeURIComponent(sessionId)}/send`, { method: "POST", body: { step }, ...options });
+				},
+
+				/**
+				 * Accept the session's uploaded video as the agent's launch video (`consent.launchVideoUrl`).
+				 * 409 with `details.missing` while a step is not done or no verified upload exists, and 409 `MEDIA_CHANGED` when
+				 * the stored file changed after its check; upload it again.
+				 * @async
+				 * @roles api, admin, developer, billing, user
+				 * @param {Object} params - The completion
+				 * @param {string} params.agentId - The agent ID
+				 * @param {string} params.sessionId - The session ID
+				 * @param {RequestOptions} [params.options] - Additional options for the request
+				 * @returns {Promise<SdkResponse<any>>} A promise that resolves to `{ session }` with status COMPLETED
+				 */
+				completeLaunchRecording: async ({ agentId, sessionId, options = {} }) => {
+					this.client._require({ agentId, sessionId });
+					return this.client(`/rcs/agent/${encodeURIComponent(agentId)}/launch-recording/${encodeURIComponent(sessionId)}/complete`, { method: "POST", ...options });
+				},
+
+				/**
+				 * Cancel a launch-recording session.
+				 * @async
+				 * @roles api, admin, developer, billing, user
+				 * @param {Object} params - The cancellation
+				 * @param {string} params.agentId - The agent ID
+				 * @param {string} params.sessionId - The session ID
+				 * @param {RequestOptions} [params.options] - Additional options for the request
+				 * @returns {Promise<SdkResponse<any>>} A promise that resolves to `{ cancelled: true }`
+				 */
+				cancelLaunchRecording: async ({ agentId, sessionId, options = {} }) => {
+					this.client._require({ agentId, sessionId });
+					return this.client(`/rcs/agent/${encodeURIComponent(agentId)}/launch-recording/${encodeURIComponent(sessionId)}`, { method: "DELETE", ...options });
+				},
+
+				/**
+				 * Read the upload page's details by its token. With `contentType`, also returns a signed form (`upload.url`,
+				 * `upload.fields`) to post the video straight to storage: every field first, the file last in `file`.
+				 * @async
+				 * @roles public
+				 * @param {Object} params - The read
+				 * @param {string} params.token - The upload token from the session's `upload.token`
+				 * @param {("video/mp4"|"video/quicktime")} [params.contentType] - The file's type; asks for the signed form
+				 * @param {RequestOptions} [params.options] - Additional options for the request
+				 * @returns {Promise<SdkResponse<any>>} A promise that resolves to `{ agentName, state, expiresAt, maxBytes, acceptedTypes, upload? }`
+				 */
+				getLaunchRecordingUpload: async ({ token, contentType, options = {} }) => {
+					this.client._require({ token });
+					const queryString = this.client._getQueryString({ contentType });
+					return this.client(`/rcs/launch-recording/upload/${encodeURIComponent(token)}${queryString}`, { method: "GET", ...options });
+				},
+
+				/**
+				 * Tell the API the video was posted to storage, so it checks the stored file. 400 with a plain reason when
+				 * nothing was stored, the file is too large or it is not an accepted video.
+				 * @async
+				 * @roles public
+				 * @param {Object} params - The completion
+				 * @param {string} params.token - The upload token
+				 * @param {RequestOptions} [params.options] - Additional options for the request
+				 * @returns {Promise<SdkResponse<any>>} A promise that resolves to `{ state, videoUrl, bytes, mimeType }`
+				 */
+				completeLaunchRecordingUpload: async ({ token, options = {} }) => {
+					this.client._require({ token });
+					return this.client(`/rcs/launch-recording/upload/${encodeURIComponent(token)}/complete`, { method: "POST", ...options });
+				},
+			};
+		}
 	}
 }
