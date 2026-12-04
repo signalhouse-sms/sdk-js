@@ -41,7 +41,7 @@
  *   For "google.rcs", the AgentContentMessage: one of text, richCard or contentInfo, plus suggestions
  * @property {RcsVariable[]} [variables] - Declared placeholders; omitted means []
  * @property {{ trafficType?: string, ttlSeconds?: number }} [defaults] - Send defaults; omitted means {}
- * @property {{ delivery?: { channel: "sms"|"mms", campaignId?: string, phoneNumber?: string, content: Object }, validitySeconds?: number }} [fallback] - SMS/MMS sent when RCS cannot be delivered; no delivery means no fallback
+ * @property {{ delivery?: { channel: "sms"|"mms", content: Object }, validitySeconds?: number }} [fallback] - SMS/MMS sent when RCS cannot be delivered, from the send's fallback.from or the agent's default fallback number; no delivery means no fallback
  */
 
 /**

@@ -466,6 +466,10 @@ export class Messages {
 	 * Contact list are reported in dncBlockedNumbers with no message record. Each FAILED message carries
 	 * errorCode, a stable machine-readable cause (campaign opt-out is "OUT"; null on success or on
 	 * failures with no assigned code) that is also included on the FAILED status-callback payload.
+	 * Test numbers 19999990000 to 19999990359 simulate a delivery outcome: a request whose recipients are all
+	 * test numbers gets the response body { simulated: true, webhooks } and no message is recorded, sent or charged. Mixing test
+	 * numbers with any other recipient is rejected with 400 and details.code MIXED_TEST_RECIPIENTS; send them
+	 * separately.
 	 * @async
 	 * @roles api, admin, developer, billing, user
 	 * @param {Object} params - The parameters for sending an SMS message
@@ -549,6 +553,10 @@ export class Messages {
 	 * Contact list are reported in dncBlockedNumbers with no message record. Each FAILED message carries
 	 * errorCode, a stable machine-readable cause (campaign opt-out is "OUT"; null on success or on
 	 * failures with no assigned code) that is also included on the FAILED status-callback payload.
+	 * Test numbers 19999990000 to 19999990359 simulate a delivery outcome: a request whose recipients are all
+	 * test numbers gets the response body { simulated: true, webhooks } and no message is recorded, sent or charged. Mixing test
+	 * numbers with any other recipient is rejected with 400 and details.code MIXED_TEST_RECIPIENTS; send them
+	 * separately.
 	 * @async
 	 * @roles api, admin, developer, billing, user
 	 * @param {Object} params - The parameters for sending an MMS message
@@ -618,6 +626,10 @@ export class Messages {
 	 * Contact list are reported in dncBlockedNumbers with no message record. Each FAILED message carries
 	 * errorCode, a stable machine-readable cause (campaign opt-out is "OUT"; null on success or on
 	 * failures with no assigned code) that is also included on the FAILED status-callback payload.
+	 * Test numbers 19999990000 to 19999990359 simulate a delivery outcome: a request whose recipients are all
+	 * test numbers gets the response body { simulated: true, webhooks } and no message is recorded, sent or charged. Mixing test
+	 * numbers with any other recipient is rejected with 400 and details.code MIXED_TEST_RECIPIENTS; send them
+	 * separately.
 	 * @async
 	 * @roles api, admin, developer, billing, user
 	 * @param {Object} params - The parameters for sending an MMS message
