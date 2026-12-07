@@ -78,6 +78,10 @@ export class Auth {
 	 * @param {string} [params.country] - Country ISO code (e.g. "US")
 	 * @param {string} [params.volume] - Estimated monthly message volume
 	 * @param {string[]} [params.products] - Products the account intends to integrate
+	 * @param {string} [params.howDidYouFindUs] - Self-reported discovery channel from the signup form's "How did you find us?" dropdown
+	 * @param {string} [params.howDidYouFindUsOther] - Free-text detail when howDidYouFindUs is "other"
+	 * @param {"none"|"twilio"|"other"} [params.switchingFrom] - Whether the account is moving from another messaging provider, and which
+	 * @param {string} [params.switchingFromName] - The other provider's name when switchingFrom is "other", up to 100 characters
 	 * @param {boolean} [params.acceptedTermsOfService] - Whether the user accepted the Terms of Service
 	 * @param {string} [params.psXid] - PartnerStack click id (ps_xid) captured from a referral link
 	 * @param {string} [params.psPartnerKey] - PartnerStack partner key (ps_partner_key) captured from a referral link
@@ -92,10 +96,10 @@ export class Auth {
 	 * @param {RequestOptions} [params.options] - Additional options for the request
 	 * @returns {Promise<SdkResponse<any>>} The response from the server (contains the JWT token)
 	 */
-	async register({ businessName, fullName, email, password, oauthTicket, phone, dialCode, country, volume, products, acceptedTermsOfService, psXid, psPartnerKey, attribution, captchaToken, options = {} }) {
+	async register({ businessName, fullName, email, password, oauthTicket, phone, dialCode, country, volume, products, howDidYouFindUs, howDidYouFindUsOther, switchingFrom, switchingFromName, acceptedTermsOfService, psXid, psPartnerKey, attribution, captchaToken, options = {} }) {
 		return this.client(`/auth/register`, {
 			method: "POST",
-			body: { businessName, fullName, email, password, oauthTicket, phone, dialCode, country, volume, products, acceptedTermsOfService, psXid, psPartnerKey, attribution, captchaToken },
+			body: { businessName, fullName, email, password, oauthTicket, phone, dialCode, country, volume, products, howDidYouFindUs, howDidYouFindUsOther, switchingFrom, switchingFromName, acceptedTermsOfService, psXid, psPartnerKey, attribution, captchaToken },
 			...options,
 		});
 	}

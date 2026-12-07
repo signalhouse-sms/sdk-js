@@ -365,7 +365,7 @@ export class Messages {
 	 * @param {Object[]|string} [params.regionScopes] - Array of OR-ed branches `{ region, channels, brandId?, campaignId?, phoneNumber? }` (channels among tenDLC, virtualLongCode, tollFree, shortCode, p2p); `[]` matches nothing. Sent as JSON unless already a string.
 	 * @param {string} [params.errorCode] - Narrow the breakdown to a single failure reason: a numeric Infobip carrier code (as a string, e.g. "607"), the Signal House campaign-opt-out code "OUT", or a no-code failure class (other, moderation, att_limit, p2p_stop, campaign_opt_out, dnc_blocked, bind_hold_expired). Omitted = every reason.
 	 * @param {RequestOptions} [params.options]
-	 * @returns {Promise<SdkResponse<any>>} - { rows, totalCount, totalErrors: { sms, mms, p2p, all }, page, limit }
+	 * @returns {Promise<SdkResponse<any>>} - { rows, totalCount, totalErrors: { sms, mms, p2p, all }, page, limit }; page and limit in the response are always numbers (the validated values, defaults 1 and 50), even when sent as query-string text.
 	 */
 	async getAnalyticsByErrorCode({ groupId, subgroupId, brandId, campaignId, registrationId, phoneNumber, carrier, carrierFamily, startDate, endDate, page, limit, channel, region, regionScopes, dateBounds, errorCode, options = {} }) {
 		const filters = { groupId, subgroupId, brandId, campaignId, registrationId, phoneNumber, carrier, carrierFamily, startDate, endDate, page, limit, channel, region, regionScopes, dateBounds, errorCode };
@@ -470,6 +470,7 @@ export class Messages {
 	 * test numbers gets the response body { simulated: true, webhooks } and no message is recorded, sent or charged. Mixing test
 	 * numbers with any other recipient is rejected with 400 and details.code MIXED_TEST_RECIPIENTS; send them
 	 * separately.
+	 * details.testPhoneNumbers and details.realPhoneNumbers list the test numbers and the other recipients.
 	 * @async
 	 * @roles api, admin, developer, billing, user
 	 * @param {Object} params - The parameters for sending an SMS message
@@ -557,6 +558,7 @@ export class Messages {
 	 * test numbers gets the response body { simulated: true, webhooks } and no message is recorded, sent or charged. Mixing test
 	 * numbers with any other recipient is rejected with 400 and details.code MIXED_TEST_RECIPIENTS; send them
 	 * separately.
+	 * details.testPhoneNumbers and details.realPhoneNumbers list the test numbers and the other recipients.
 	 * @async
 	 * @roles api, admin, developer, billing, user
 	 * @param {Object} params - The parameters for sending an MMS message
@@ -630,6 +632,7 @@ export class Messages {
 	 * test numbers gets the response body { simulated: true, webhooks } and no message is recorded, sent or charged. Mixing test
 	 * numbers with any other recipient is rejected with 400 and details.code MIXED_TEST_RECIPIENTS; send them
 	 * separately.
+	 * details.testPhoneNumbers and details.realPhoneNumbers list the test numbers and the other recipients.
 	 * @async
 	 * @roles api, admin, developer, billing, user
 	 * @param {Object} params - The parameters for sending an MMS message

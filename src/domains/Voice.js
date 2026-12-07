@@ -11,6 +11,7 @@ import { OutboundVoice } from "./voice/OutboundVoice.js";
 import { CallFlows } from "./voice/CallFlows.js";
 import { PushCredentials } from "./voice/PushCredentials.js";
 import { PushDevices } from "./voice/PushDevices.js";
+import { Webhooks } from "./voice/Webhooks.js";
 
 /**
  * Voice domain — wraps the Voice service (mounted under /voice on the
@@ -29,6 +30,7 @@ import { PushDevices } from "./voice/PushDevices.js";
  * - `sdk.voice.tokens`                    — Mint ephemeral SIP credentials for the browser voice SDK.
  * - `sdk.voice.pushCredentials`           — Mobile push: the Apple/Firebase credentials that wake your app for calls.
  * - `sdk.voice.pushDevices`               — Mobile push: register a device (called by the app with its voice token).
+ * - `sdk.voice.webhooks`                  — Webhook endpoints for call, recording and conference events.
  * - `sdk.voice.analytics`                 — Aggregated call analytics (summary tiles + byDate/byNumber/byCarrier breakdowns).
  */
 export class Voice {
@@ -48,5 +50,6 @@ export class Voice {
 		this.callFlows = new CallFlows(client, enableAdmin);
 		this.pushCredentials = new PushCredentials(client, enableAdmin);
 		this.pushDevices = new PushDevices(client, enableAdmin);
+		this.webhooks = new Webhooks(client, enableAdmin);
 	}
 }

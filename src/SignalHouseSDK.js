@@ -73,6 +73,7 @@ import { Contracts } from "./domains/Contracts.js";
 import { Verify } from "./domains/Verify.js";
 import { Compliance } from "./domains/Compliance.js";
 import { Vetting } from "./domains/Vetting.js";
+import { Migration } from "./domains/Migration.js";
 
 export class SignalHouseSDK {
 	/**
@@ -132,6 +133,8 @@ export class SignalHouseSDK {
 		this.compliance = new Compliance(client, multipartClient, this.enableAdmin);
 		// Staff-only brand vetting for branded calling under /vetting; every method sits behind enableAdmin.
 		this.vetting = new Vetting(client, this.enableAdmin);
+		// Migration assistant under /migration, for the Signal House portal.
+		this.migration = new Migration(client, this.enableAdmin);
 	}
 
 	/**
