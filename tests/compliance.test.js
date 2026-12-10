@@ -98,7 +98,7 @@ test("uploadFile preserves File names and rejects unnamed text Blobs before send
 test("admin methods call the staff routes", async () => {
 	const { client, multipartClient, calls } = captureClients();
 	const { admin } = new Compliance(client, multipartClient, true);
-	await admin.logAlert({ data: { form: "BLOCK", type: "SIGNAL_HOUSE_HOLD", subject: { kind: "CAMPAIGN", id: "C1" }, summary: "Hold" } });
+	await admin.logAlert({ data: { form: "NOTICE", type: "SIGNAL_HOUSE_FLAGGED", subject: { kind: "CAMPAIGN", id: "C1" }, summary: "Flagged" } });
 	await admin.liftBlock({ alertId: "ALR-1", note: "Fixed" });
 	await admin.getAlerts({ inbox: true, groupId: "G1" });
 	await admin.getAlert({ alertId: "ALR-1" });
@@ -113,6 +113,16 @@ test("admin methods call the staff routes", async () => {
 	await admin.getStrikes({ groupId: "G1" });
 	await admin.getAccounts({ chips: "waiting,high", days: 30, page: 2, sort: "account" });
 	await admin.getAccounts({ search: ["apex", "groupName:dental"] });
+	await admin.getAccounts({ include: "measures", tiers: "over,warning", sort: "optOutRate" });
+	await admin.getOverview({ days: "30", channel: "VOICE" });
+	await admin.getOverviewSeries();
+	await admin.getAlertStats({ from: "2026-11-01", groupId: "G1" });
+	await admin.getIntakeHealth();
+	await admin.getIntakeProblems({ status: "RESOLVED", source: "INFOBIP_INBOX" });
+	await admin.getIntakeProblem({ problemId: "INP-1" });
+	await admin.matchIntakeProblem({ problemId: "INP-1", groupId: "G1" });
+	await admin.attachIntakeProblem({ problemId: "INP-2", caseId: "CASE-1" });
+	await admin.dismissIntakeProblem({ problemId: "INP-3", note: "Test send" });
 	assert.deepEqual(calls.map((c) => `${c.request.method} ${c.path}`), [
 		"POST /compliance/alerts",
 		"POST /compliance/alerts/ALR-1/lift",
@@ -129,8 +139,48 @@ test("admin methods call the staff routes", async () => {
 		"GET /compliance/strikes/G1",
 		"GET /compliance/accounts?chips=waiting%2Chigh&days=30&page=2&sort=account",
 		"GET /compliance/accounts?search=apex&search=groupName%3Adental",
+		"GET /compliance/accounts?include=measures&tiers=over%2Cwarning&sort=optOutRate",
+		"GET /compliance/overview?days=30&channel=VOICE",
+		"GET /compliance/overview/series",
+		"GET /compliance/alerts/stats?from=2026-11-01&groupId=G1",
+		"GET /compliance/intake/health",
+		"GET /compliance/intake/problems?status=RESOLVED&source=INFOBIP_INBOX",
+		"GET /compliance/intake/problems/INP-1",
+		"POST /compliance/intake/problems/INP-1/match",
+		"POST /compliance/intake/problems/INP-2/attach",
+		"POST /compliance/intake/problems/INP-3/dismiss",
 	]);
+	assert.deepEqual(calls[22].request.body, { groupId: "G1" });
+	assert.deepEqual(calls[23].request.body, { caseId: "CASE-1" });
+	assert.deepEqual(calls[24].request.body, { note: "Test send" });
+	await assert.rejects(admin.dismissIntakeProblem({ problemId: "INP-3" }), /note/);
 	assert.deepEqual(calls[1].request.body, { note: "Fixed" });
 	assert.deepEqual(calls[7].request.body, { requirements: [{ kind: "CONFIRM", text: "t" }], fixByDays: 3 });
 	await assert.rejects(admin.closeCase({ caseId: "CASE-1" }), /closeReason/);
+});
+
+test("getMeasures and getMeasureSeries send only the given scope, id, range and breakdown", async () => {
+	const { client, multipartClient, calls } = captureClients();
+	const compliance = new Compliance(client, multipartClient);
+	await compliance.getMeasures({ scope: "campaign", id: "C3PW9NE", days: "30", children: "number" });
+	assert.equal(calls[0].path, "/compliance/measures?scope=campaign&id=C3PW9NE&days=30&children=number");
+	await compliance.getMeasures();
+	assert.equal(calls[1].path, "/compliance/measures");
+	await compliance.getMeasureSeries({ scope: "number", id: "15125550100", days: "14" });
+	assert.equal(calls[2].path, "/compliance/measures/series?scope=number&id=15125550100&days=14");
+});
+
+test("getStatuses joins the ids and requires a level", async () => {
+	const { client, multipartClient, calls } = captureClients();
+	const compliance = new Compliance(client, multipartClient);
+	await compliance.getStatuses({ level: "number", ids: ["15125550100", "15125550101"] });
+	assert.equal(calls[0].path, "/compliance/statuses?level=number&ids=15125550100%2C15125550101");
+	await assert.rejects(compliance.getStatuses({ ids: ["1"] }), /level/);
+});
+
+test("getFlaggedMessages forwards the range, reason and page", async () => {
+	const { client, multipartClient, calls } = captureClients();
+	const compliance = new Compliance(client, multipartClient);
+	await compliance.getFlaggedMessages({ days: "7", category: "Phishing", page: 2, limit: 25 });
+	assert.equal(calls[0].path, "/compliance/flagged?days=7&category=Phishing&page=2&limit=25");
 });

@@ -343,6 +343,7 @@ export class Campaigns {
    * @param {string} [params.sortBy] - Field to sort by (e.g. "createdAt", "campaignId", "brandId", "groupId", "subgroupId", "usecase", "status")
    * @param {string} [params.sortOrder] - Sort direction ("asc" or "desc")
    * @param {string} [params.registrationType] - Filter by registration type ("TEN_DLC", "TOLL_FREE", or "SHORT_CODE")
+   * @param {boolean} [params.includeTotal] - With groupId, page and limit: when true, return `{ data, total, page, limit, totalPages }` instead of the array
    * @param {RequestOptions} [params.options] - Additional options for the request
    *
    * Every record carries a `sentiment` object -- trailing 7-day and 30-day inbound reply sentiment,
@@ -368,7 +369,7 @@ export class Campaigns {
    * `source` is CARRIER, UPSTREAM or BRAND (the carrier suspended the whole brand). A suspension applies to one
    * carrier, so `status` stays ACTIVE. Subscribe to the CAMPAIGN_SUSPENDED / CAMPAIGN_UNSUSPENDED webhook events
    * to be told when an entry opens or is lifted.
-   * @returns {Promise<SdkResponse<Array|Object>>} The response from the server - array when unpaginated, or { data, total, page, limit, totalPages } when paginated
+   * @returns {Promise<SdkResponse<Array|Object>>} The response from the server - an array, or { data, total, page, limit, totalPages } on the staff-only list with page and limit, or with groupId, page, limit and includeTotal
    */
   async getCampaigns({
     id,
@@ -382,6 +383,7 @@ export class Campaigns {
     sortBy,
     sortOrder,
     registrationType,
+    includeTotal,
     options = {},
   }) {
     const filters = {
@@ -396,6 +398,7 @@ export class Campaigns {
       sortBy,
       sortOrder,
       registrationType,
+      includeTotal,
     };
     const queryString = this.client._getQueryString(filters);
     return this.client(`/campaign${queryString}`, { method: 'GET', ...options });

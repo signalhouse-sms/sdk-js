@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { Registrations } from "../src/domains/Registrations.js";
 import { Messages } from "../src/domains/Messages.js";
 import { Numbers } from "../src/domains/Numbers.js";
+import { Campaigns } from "../src/domains/Campaigns.js";
 import { Subgroups } from "../src/domains/Subgroups.js";
 import { Brands } from "../src/domains/Brands.js";
 import { Onboarding } from "../src/domains/Onboarding.js";
@@ -334,6 +335,16 @@ test("getPhoneNumbers forwards released and leaves it out when not given", async
 	assert.equal(params(calls[0].path).get("released"), "true");
 	await domain.getPhoneNumbers({ groupId: "G0000001" });
 	assert.equal(params(calls[1].path).has("released"), false);
+});
+
+test("getPhoneNumbers and getCampaigns forward includeTotal and leave it out when not given", async () => {
+	const { client, calls } = captureClient();
+	await new Numbers(client).getPhoneNumbers({ groupId: "G0000001", page: 1, limit: 25, includeTotal: true });
+	await new Campaigns(client).getCampaigns({ groupId: "G0000001", page: 1, limit: 25, includeTotal: true });
+	await new Numbers(client).getPhoneNumbers({ groupId: "G0000001" });
+	assert.equal(calls[0].path, "/number?groupId=G0000001&page=1&limit=25&includeTotal=true");
+	assert.equal(calls[1].path, "/campaign?groupId=G0000001&page=1&limit=25&includeTotal=true");
+	assert.equal(params(calls[2].path).has("includeTotal"), false);
 });
 
 test("getBrands forwards currentTollFreeCarrier", async () => {

@@ -12,7 +12,11 @@
  * Errors carry a code at `details.code`: MIGRATION_NOT_CONFIGURED (400), PROVIDER_CREDENTIALS_REJECTED (400; the
  * provider refused the key, or it was revoked), PROVIDER_KEY_NOT_STANDARD (400; a Twilio Main key), PROVIDER_ACCESS_DENIED
  * (400; the key can't read `details.resource`), PROVIDER_BUSY (429; `details.retryAfterSeconds`), PROVIDER_UNAVAILABLE
- * (502), MIGRATION_RATE_LIMITED (429; `details.retryAfterSeconds`) and CONNECTION_NOT_FOUND (404).
+ * (502), MIGRATION_RATE_LIMITED (429; `details.retryAfterSeconds`), CONNECTION_NOT_FOUND (404), JOB_ALREADY_CREATED (409;
+ * the connection already made the job `details.jobId`, and its key was deleted then), JOB_NOT_FOUND (404),
+ * ITEM_NOT_FOUND (404), MIGRATION_PLAN_INVALID (400; `details.errors`, `details.warnings`), MIGRATION_FEES_CHANGED (409;
+ * `details.fees`), INSUFFICIENT_FUNDS (402; `details.dueNow`), ITEM_NOT_ACTIONABLE (409) and NUMBERS_NOT_ASSIGNABLE
+ * (400; `details.numbers`, each `{ phoneNumber, reason }`).
  */
 export class Migration {
 	/**
@@ -137,5 +141,88 @@ export class Migration {
 	async previewImport({ connectionId, plan, options = {} }) {
 		this.client._require({ connectionId, plan });
 		return this.client(`/migration/connections/${encodeURIComponent(connectionId)}/preview`, { method: "POST", body: plan, ...options });
+	}
+
+	/**
+	 * Create a migration job from a connection's plan. The preview runs again first, and nothing is created when the plan
+	 * has problems (MIGRATION_PLAN_INVALID), the fee total isn't the one accepted (MIGRATION_FEES_CHANGED: preview again
+	 * and accept the new total) or the wallet can't cover the brand fees due now (INSUFFICIENT_FUNDS). Then the job is
+	 * saved, the connection's key is deleted, and each brand is queued through the normal brand create. Each campaign is
+	 * held on the job until its brand is verified and it has numbers, then submitted in the background.
+	 *
+	 * A connection makes at most one job. Pass `options.idempotencyKey`, and retry a lost response with the same key and
+	 * request to get the first response back. A request naming a connection that already made a job answers
+	 * JOB_ALREADY_CREATED (409) with `details.jobId`, the job it made. For the Signal House portal; may change
+	 * @async
+	 * @roles admin, api, developer, user
+	 * @param {Object} params - The job
+	 * @param {string} params.connectionId - The connection (MGC…)
+	 * @param {Object} params.plan - What to bring over, as for previewImport: `{ subgroupId, brands, campaigns, portNumbers }`
+	 * @param {number} params.acceptedFeeTotal - The preview's `fees.total`, in microdollars, that was accepted
+	 * @param {RequestOptions} [params.options] - Additional options for the request, such as `idempotencyKey`
+	 * @returns {Promise<SdkResponse<any>>} A promise that resolves to `{ job }`, the job view getJob returns
+	 */
+	async createJob({ connectionId, plan, acceptedFeeTotal, options = {} }) {
+		this.client._require({ connectionId, plan, acceptedFeeTotal });
+		return this.client(`/migration/jobs`, { method: "POST", body: { connectionId, plan, acceptedFeeTotal }, ...options });
+	}
+
+	/**
+	 * List the group's migration jobs, newest first, each with its items and status read live. For the Signal House
+	 * portal; may change
+	 * @async
+	 * @roles admin, api, developer, user, billing, signalhouse_admin, signalhouse_user, signalhouse_api
+	 * @param {Object} [params] - Optional parameters
+	 * @param {string} [params.groupId] - The group; staff only, required for staff
+	 * @param {number} [params.page] - The page, from 1 (default 1)
+	 * @param {number} [params.limit] - Jobs per page (default 20, at most 100)
+	 * @param {RequestOptions} [params.options] - Additional options for the request
+	 * @returns {Promise<SdkResponse<any>>} A promise that resolves to `{ jobs, total, page, limit }`, each job as getJob returns it
+	 */
+	async getJobs({ groupId, page, limit, options = {} } = {}) {
+		return this.client(`/migration/jobs${this.client._getQueryString({ groupId, page, limit })}`, { method: "GET", ...options });
+	}
+
+	/**
+	 * Get one migration job, with every item's status read live from the brands, campaigns and port requests it made.
+	 * `status` is NEEDS_ATTENTION while something waits for you, IN_PROGRESS while carriers review, then COMPLETED or
+	 * COMPLETED_WITH_ERRORS; `open` stays true until every brand and campaign has settled. Brand items carry `brand`,
+	 * campaign items `campaign` and `waitingFor` (NUMBERS, BRAND or FUNDS), port items `readyToPort`, `notReadyReason`,
+	 * `portRequests`, `numbersArrived` and `prefill`, the fields a port request is opened with. For the Signal House
+	 * portal; may change
+	 * @async
+	 * @roles admin, api, developer, user, billing, signalhouse_admin, signalhouse_user, signalhouse_api
+	 * @param {Object} params - The lookup
+	 * @param {string} params.jobId - The job (MGJ…)
+	 * @param {string} [params.groupId] - The group; staff only, required for staff
+	 * @param {RequestOptions} [params.options] - Additional options for the request
+	 * @returns {Promise<SdkResponse<any>>} A promise that resolves to `{ job: { jobId, provider, sourceAccountSid, subgroupId, feeTotal, open, numbersAtProvider, status, counts, items } }`; 404 JOB_NOT_FOUND
+	 */
+	async getJob({ jobId, groupId, options = {} }) {
+		this.client._require({ jobId });
+		return this.client(`/migration/jobs/${encodeURIComponent(jobId)}${this.client._getQueryString({ groupId })}`, { method: "GET", ...options });
+	}
+
+	/**
+	 * Act on one item of a migration job: `attachNumbers` attaches Signal House numbers to a campaign that hasn't been
+	 * submitted or whose submit failed, replacing those attached; `skip` skips a campaign, dismisses a rejected one, or
+	 * skips a port item; `retry` submits a failed campaign again, or one waiting for funds, with any corrected `fields`.
+	 * An action that doesn't fit the item's state answers ITEM_NOT_ACTIONABLE (409); numbers that can't join answer
+	 * NUMBERS_NOT_ASSIGNABLE; fields with problems answer MIGRATION_PLAN_INVALID. For the Signal House portal; may change
+	 * @async
+	 * @roles admin, api, developer, user
+	 * @param {Object} params - The action
+	 * @param {string} params.jobId - The job (MGJ…)
+	 * @param {string} params.itemId - The item (MGI…)
+	 * @param {"attachNumbers"|"skip"|"retry"} params.action - What to do
+	 * @param {string[]} [params.phoneNumbers] - attachNumbers only: the Signal House numbers, e.g. "+15125550100"
+	 * @param {Object} [params.fields] - retry only: Signal House campaign fields to change
+	 * @param {RequestOptions} [params.options] - Additional options for the request, such as `idempotencyKey`
+	 * @returns {Promise<SdkResponse<any>>} A promise that resolves to `{ job }`, the job view after the action
+	 */
+	async updateJobItem({ jobId, itemId, action, phoneNumbers, fields, options = {} }) {
+		this.client._require({ jobId, itemId, action });
+		const body = { action, ...(phoneNumbers !== undefined && { phoneNumbers }), ...(fields !== undefined && { fields }) };
+		return this.client(`/migration/jobs/${encodeURIComponent(jobId)}/items/${encodeURIComponent(itemId)}`, { method: "PUT", body, ...options });
 	}
 }

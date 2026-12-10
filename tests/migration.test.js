@@ -115,3 +115,83 @@ test("auth.register sends the switching answer", async () => {
 	assert.equal(calls[0].request.body.switchingFrom, "other");
 	assert.equal(calls[0].request.body.switchingFromName, "Telnyx");
 });
+
+test("createJob posts the connection, plan and accepted total, with the idempotency key", async () => {
+	const { client, calls } = captureClient();
+	const migration = new Migration(client);
+	const plan = { subgroupId: "S0000001", brands: [{ sourceId: "BN1" }], campaigns: [], portNumbers: [] };
+
+	await migration.createJob({ connectionId: "MGC0000000001", plan, acceptedFeeTotal: 4000000, options: { idempotencyKey: "job-1" } });
+	await migration.createJob({ connectionId: "MGC0000000001", plan, acceptedFeeTotal: 0 });
+
+	assert.equal(calls[0].path, "/migration/jobs");
+	assert.equal(calls[0].request.method, "POST");
+	assert.deepEqual(calls[0].request.body, { connectionId: "MGC0000000001", plan, acceptedFeeTotal: 4000000 });
+	assert.equal(calls[0].request.idempotencyKey, "job-1");
+	assert.equal(calls[1].request.body.acceptedFeeTotal, 0);
+	await assert.rejects(migration.createJob({ connectionId: "MGC0000000001", plan }), /acceptedFeeTotal/);
+	await assert.rejects(migration.createJob({ plan, acceptedFeeTotal: 1 }), /connectionId/);
+});
+
+test("over the real client, createJob sends the Idempotency-Key header", async () => {
+	const sdk = new SignalHouseSDK({ apiKey: "test", baseUrl: "https://example.invalid" });
+	let sent;
+	const adapter = async (config) => {
+		sent = config;
+		return { data: { job: { jobId: "MGJ0000000001" } }, status: 201, statusText: "Created", headers: {}, config, request: {} };
+	};
+
+	const response = await sdk.migration.createJob({ connectionId: "MGC0000000001", plan: { subgroupId: "S0000001" }, acceptedFeeTotal: 1, options: /** @type {any} */ ({ adapter, idempotencyKey: "job-2" }) });
+
+	assert.equal(response.success, true);
+	assert.equal(sent.headers["Idempotency-Key"], "job-2");
+});
+
+test("getJobs and getJob send the staff groupId and paging only when given", async () => {
+	const { client, calls } = captureClient();
+	const migration = new Migration(client);
+
+	await migration.getJobs();
+	await migration.getJobs({ groupId: "G0000001", page: 2, limit: 50 });
+	await migration.getJob({ jobId: "MGJ 1/x" });
+	await migration.getJob({ jobId: "MGJ0000000001", groupId: "G0000001" });
+
+	assert.deepEqual(calls.map((call) => [call.request.method, call.path]), [
+		["GET", "/migration/jobs"],
+		["GET", "/migration/jobs?groupId=G0000001&page=2&limit=50"],
+		["GET", "/migration/jobs/MGJ%201%2Fx"],
+		["GET", "/migration/jobs/MGJ0000000001?groupId=G0000001"],
+	]);
+	await assert.rejects(migration.getJob({}), /jobId/);
+});
+
+test("updateJobItem puts the action with only the fields given", async () => {
+	const { client, calls } = captureClient();
+	const migration = new Migration(client);
+
+	await migration.updateJobItem({ jobId: "MGJ0000000001", itemId: "MGI0000000001", action: "attachNumbers", phoneNumbers: ["+15125550100"] });
+	await migration.updateJobItem({ jobId: "MGJ0000000001", itemId: "MGI0000000002", action: "skip" });
+	await migration.updateJobItem({ jobId: "MGJ0000000001", itemId: "MGI0000000003", action: "retry", fields: { description: "Order updates" } });
+
+	assert.deepEqual(calls.map((call) => [call.request.method, call.path, call.request.body]), [
+		["PUT", "/migration/jobs/MGJ0000000001/items/MGI0000000001", { action: "attachNumbers", phoneNumbers: ["+15125550100"] }],
+		["PUT", "/migration/jobs/MGJ0000000001/items/MGI0000000002", { action: "skip" }],
+		["PUT", "/migration/jobs/MGJ0000000001/items/MGI0000000003", { action: "retry", fields: { description: "Order updates" } }],
+	]);
+	await assert.rejects(migration.updateJobItem({ jobId: "MGJ0000000001", itemId: "MGI0000000001" }), /action/);
+	await assert.rejects(migration.updateJobItem({ jobId: "MGJ0000000001", action: "skip" }), /itemId/);
+});
+
+test("a job error's details, such as the job a connection already made, reach the caller", async () => {
+	const sdk = new SignalHouseSDK({ apiKey: "test", baseUrl: "https://example.invalid" });
+	const body = { error: "A job was already made from this connection, and its key was deleted then.", details: { code: "JOB_ALREADY_CREATED", jobId: "MGJ0000000009" } };
+	const adapter = async (config) => {
+		throw Object.assign(new Error("Request failed with status code 409"), { config, isAxiosError: true, response: { data: body, status: 409, statusText: "", headers: {}, config, request: {} } });
+	};
+
+	const response = await sdk.migration.createJob({ connectionId: "MGC0000000001", plan: { subgroupId: "S0000001" }, acceptedFeeTotal: 1, options: /** @type {any} */ ({ adapter }) });
+
+	assert.equal(response.success, false);
+	assert.equal(response.status, 409);
+	assert.deepEqual(response.details, { code: "JOB_ALREADY_CREATED", jobId: "MGJ0000000009" });
+});

@@ -68,6 +68,7 @@ import { Notifications } from "./domains/Notifications.js";
 import { Webhooks } from "./domains/Webhooks.js";
 import { Voice } from "./domains/Voice.js";
 import { Agents } from "./domains/Agents.js";
+import { Insights } from "./domains/Insights.js";
 import { Audit } from "./domains/Audit.js";
 import { Contracts } from "./domains/Contracts.js";
 import { Verify } from "./domains/Verify.js";
@@ -125,6 +126,8 @@ export class SignalHouseSDK {
 		this.voice = new Voice(client, this.enableAdmin);
 		// AI Agents domain — customer-facing agent config under /agent.
 		this.agents = new Agents(client, this.enableAdmin);
+		// AI Insights reads under /insights: reports, reply themes and the AI read of a message.
+		this.insights = new Insights(client, this.enableAdmin);
 		this.audit = new Audit(client, this.enableAdmin);
 		this.contracts = new Contracts(client, this.enableAdmin);
 		// Carrier phone-number checks (SIM Swap, Number Verify) under /verify.

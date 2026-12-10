@@ -91,6 +91,7 @@ export class Numbers {
    * @param {string|string[]} [params.search] - Search terms, each sent as its own `search` key; every term must match. Free text matches phoneNumber and friendlyName; `field:term` searches one of those fields. A term that reads as a phone number (digits, spaces, + ( ) . -) matches the number's digits, so "(512) 555" finds 15125550100. Each term is 3 to 100 characters, at most 5 terms.
    * @param {number} [params.page] - The page number for pagination (default: 1)
    * @param {number} [params.limit] - The number of items per page for pagination (default: 20)
+   * @param {boolean} [params.includeTotal] - With groupId, page and limit: when true, return `{ data, total, page, limit, totalPages }` instead of the array
    * @param {RequestOptions} [params.options] - Additional options for the request
    *
    * Every record carries a `sentiment` object -- trailing 7-day and 30-day inbound reply sentiment,
@@ -109,10 +110,10 @@ export class Numbers {
    * in the window; the volumes say how much traffic sits behind it. A campaign's figure is scored from the
    * campaign's own summed counters, never averaged from its numbers. For a live figure use GET /number/health
    * or GET /campaign/health.
-   * @returns {Promise<SdkResponse<any>>} A promise that resolves to the list of phone numbers
+   * @returns {Promise<SdkResponse<any>>} A promise that resolves to the list of phone numbers, or the includeTotal envelope
    */
-  async getPhoneNumbers({ phoneNumber, campaignId, registrationId, brandId, subgroupId, groupId, currentTollFreeCarrier, released, search, page, limit, options = {} }) {
-    const filters = { phoneNumber, campaignId, registrationId, brandId, subgroupId, groupId, currentTollFreeCarrier, released, search, page, limit };
+  async getPhoneNumbers({ phoneNumber, campaignId, registrationId, brandId, subgroupId, groupId, currentTollFreeCarrier, released, search, page, limit, includeTotal, options = {} }) {
+    const filters = { phoneNumber, campaignId, registrationId, brandId, subgroupId, groupId, currentTollFreeCarrier, released, search, page, limit, includeTotal };
     const queryString = this.client._getQueryString(filters);
     return this.client(`/number${queryString}`, { method: 'GET', ...options });
   }

@@ -80,12 +80,15 @@ export class Compliance {
 				 * @roles signalhouse_admin, signalhouse_user
 				 * @param {Object} [params] - Filters: search (a string or an array of strings, every one must match; each is free text
 				 *   or `field:term` for groupId, groupName or groupCompanyName, 3 to 100 characters, at most 5), sort (next, account,
-				 *   risk, alerts, suspended, notices or messages), sortOrder (asc or desc), chips (a comma list of waiting, suspended, high, notices, review, inbox),
-				 *   days (7, 30 or 90), groupId, subgroupId, brandId, campaignId, number, channel, page, limit
+				 *   risk, alerts, suspended, notices, messages, tier, optOutRate, carrierFilteringRate, flaggedRate, optOutSends,
+				 *   under6Rate or answerRate), sortOrder (asc or desc), chips (a comma list of waiting, suspended, high, notices, review, inbox),
+				 *   days (7, 30 or 90), include ("measures"), tiers (a comma list of suspended, flagged, over, warning, approaching, healthy,
+				 *   idle), groupId, subgroupId, brandId, campaignId, number, channel, page, limit
 				 * @param {RequestOptions} [params.options] - Additional options for the request
 				 * @returns {Promise<SdkResponse<any>>} A promise that resolves to `{ data, total, page, limit, totalPages, days, counts: { waiting,
 				 *   suspended, high, notices, review, inbox } }`; each row is `{ groupId, accountName, createdAt, risk, openAlerts, critical,
-				 *   suspended, notices, inbox, reviewDue, messages, nextStep }`
+				 *   suspended, flagged, notices, inbox, reviewDue, messages, nextStep }`, plus `standing: { tier, level }`, `levels`, `measures` and `calls`
+				 *   for the window with include=measures, a measure sort or a tiers filter
 				 */
 				getAccounts: async ({ options = {}, ...filters } = {}) => {
 					return this.client(`/compliance/accounts${this.client._getQueryString(filters)}`, { method: "GET", ...options });
@@ -243,6 +246,137 @@ export class Compliance {
 					this.client._require({ groupId });
 					return this.client(`/compliance/strikes/${encodeURIComponent(groupId)}`, { method: "GET", ...options });
 				},
+
+				/**
+				 * Get the staff overview for a window: every SMS and MMS on a group judged against the lines, the accounts' summed
+				 * call figures, and where every listed account stands (tier and risk counts, one strip per measure, lines crossed).
+				 * @async
+				 * @roles signalhouse_admin, signalhouse_user
+				 * @param {Object} [params] - The window
+				 * @param {string} [params.days] - 7 (default), 30 or 90
+				 * @param {string} [params.channel] - MESSAGING or VOICE; both when omitted
+				 * @param {RequestOptions} [params.options] - Additional options for the request
+				 * @returns {Promise<SdkResponse<any>>} A promise that resolves to `{ days, updatedAt, writtenAt, allTraffic: { messaging, calls }, standings: { total, tiers, risk, strips, crossed } }`
+				 */
+				getOverview: async ({ days, channel, options = {} } = {}) => {
+					return this.client(`/compliance/overview${this.client._getQueryString({ days, channel })}`, { method: "GET", ...options });
+				},
+
+				/**
+				 * Get all-traffic message counts and rates per UTC day. Days with no traffic read as zero; the newest day lags up to an hour.
+				 * @async
+				 * @roles signalhouse_admin, signalhouse_user
+				 * @param {Object} [params] - The range
+				 * @param {string} [params.days] - 14, 30 (default) or 90
+				 * @param {RequestOptions} [params.options] - Additional options for the request
+				 * @returns {Promise<SdkResponse<any>>} A promise that resolves to `{ days, writtenAt, points: [{ day, counts, rates }], lines }`
+				 */
+				getOverviewSeries: async ({ days, options = {} } = {}) => {
+					return this.client(`/compliance/overview/series${this.client._getQueryString({ days })}`, { method: "GET", ...options });
+				},
+
+				/**
+				 * Get alert stats for a range and the range before it: alerts per day by severity, top accounts, types, sources, how
+				 * their cases closed, time to a first owner and time to a lift.
+				 * @async
+				 * @roles signalhouse_admin, signalhouse_user
+				 * @param {Object} [params] - Filters: from and to (the last 30 days by default, at most 366 days), groupId, subgroupId,
+				 *   brandId, campaignId, number, channel
+				 * @param {RequestOptions} [params.options] - Additional options for the request
+				 * @returns {Promise<SdkResponse<any>>} A promise that resolves to `{ from, to, totals, previous, days, topAccounts, byType,
+				 *   typeByAccount, bySource, byCloseReason, stillOpen, ownTime, liftTime }`
+				 */
+				getAlertStats: async ({ options = {}, ...filters } = {}) => {
+					return this.client(`/compliance/alerts/stats${this.client._getQueryString(filters)}`, { method: "GET", ...options });
+				},
+
+				/**
+				 * Get the Intake health of the last 24 hours: each source's last event, the pipeline counts, open problems and alerts
+				 * still owed a Slack post. Only the Signal House monitor alarms.
+				 * @async
+				 * @roles signalhouse_admin, signalhouse_user
+				 * @param {Object} [params] - The request
+				 * @param {RequestOptions} [params.options] - Additional options for the request
+				 * @returns {Promise<SdkResponse<any>>} A promise that resolves to `{ since, sources: [{ source, lastEventAt, alarm }], pipeline: { logged, unmatched, notParsed, posted }, openProblems, slackPending }`
+				 */
+				getIntakeHealth: async ({ options = {} } = {}) => {
+					return this.client("/compliance/intake/health", { method: "GET", ...options });
+				},
+
+				/**
+				 * List intake problems, newest first, without the stored payload.
+				 * @async
+				 * @roles signalhouse_admin, signalhouse_user
+				 * @param {Object} [params] - Filters: status (OPEN by default, RESOLVED, MATCHED, ATTACHED or DISMISSED), source
+				 *   (INFOBIP_WEBHOOK or INFOBIP_INBOX), page, limit
+				 * @param {RequestOptions} [params.options] - Additional options for the request
+				 * @returns {Promise<SdkResponse<any>>} A promise that resolves to `{ data, total, page, limit, totalPages, counts: { open } }`
+				 */
+				getIntakeProblems: async ({ options = {}, ...filters } = {}) => {
+					return this.client(`/compliance/intake/problems${this.client._getQueryString(filters)}`, { method: "GET", ...options });
+				},
+
+				/**
+				 * Get one intake problem with its stored payload, or an email's sender and subject.
+				 * @async
+				 * @roles signalhouse_admin, signalhouse_user
+				 * @param {Object} params - The lookup
+				 * @param {string} params.problemId - The problem (INP-…)
+				 * @param {RequestOptions} [params.options] - Additional options for the request
+				 * @returns {Promise<SdkResponse<any>>} A promise that resolves to the problem
+				 */
+				getIntakeProblem: async ({ problemId, options = {} }) => {
+					this.client._require({ problemId });
+					return this.client(`/compliance/intake/problems/${encodeURIComponent(problemId)}`, { method: "GET", ...options });
+				},
+
+				/**
+				 * Match an unmatched Infobip alert to an account: the alert is logged from its stored payload on the campaign, or on
+				 * the account when no campaign is named. 409 when the problem is not open.
+				 * @async
+				 * @roles signalhouse_admin, signalhouse_user
+				 * @param {Object} params - The match
+				 * @param {string} params.problemId - The problem (INP-…)
+				 * @param {string} params.groupId - The account
+				 * @param {string} [params.campaignId] - A campaign in that account
+				 * @param {RequestOptions} [params.options] - Additional options for the request
+				 * @returns {Promise<SdkResponse<any>>} A promise that resolves to the problem, MATCHED, with `resolution.alertIds`
+				 */
+				matchIntakeProblem: async ({ problemId, groupId, campaignId, options = {} }) => {
+					this.client._require({ problemId, groupId });
+					const body = { groupId, ...(campaignId !== undefined && { campaignId }) };
+					return this.client(`/compliance/intake/problems/${encodeURIComponent(problemId)}/match`, { method: "POST", body, ...options });
+				},
+
+				/**
+				 * Attach an inbox email problem to a case: the email's sender and subject are added to the case history as EMAIL_IN. 409 when the problem is not open.
+				 * @async
+				 * @roles signalhouse_admin, signalhouse_user
+				 * @param {Object} params - The attachment
+				 * @param {string} params.problemId - The problem (INP-…)
+				 * @param {string} params.caseId - The case (CASE-…)
+				 * @param {RequestOptions} [params.options] - Additional options for the request
+				 * @returns {Promise<SdkResponse<any>>} A promise that resolves to the problem, ATTACHED
+				 */
+				attachIntakeProblem: async ({ problemId, caseId, options = {} }) => {
+					this.client._require({ problemId, caseId });
+					return this.client(`/compliance/intake/problems/${encodeURIComponent(problemId)}/attach`, { method: "POST", body: { caseId }, ...options });
+				},
+
+				/**
+				 * Dismiss an intake problem with a note. 409 when the problem is not open.
+				 * @async
+				 * @roles signalhouse_admin, signalhouse_user
+				 * @param {Object} params - The dismissal
+				 * @param {string} params.problemId - The problem (INP-…)
+				 * @param {string} params.note - Why, up to 300 characters
+				 * @param {RequestOptions} [params.options] - Additional options for the request
+				 * @returns {Promise<SdkResponse<any>>} A promise that resolves to the problem, DISMISSED
+				 */
+				dismissIntakeProblem: async ({ problemId, note, options = {} }) => {
+					this.client._require({ problemId, note });
+					return this.client(`/compliance/intake/problems/${encodeURIComponent(problemId)}/dismiss`, { method: "POST", body: { note }, ...options });
+				},
 			};
 		}
 	}
@@ -260,7 +394,7 @@ export class Compliance {
 	 * @param {string} [params.objectType] - CAMPAIGN, BRAND, NUMBER, RCS_AGENT or SUBGROUP
 	 * @param {string} [params.objectId] - The object's id
 	 * @param {string} [params.subgroupId] - Only cases in this subgroup
-	 * @param {boolean} [params.suspended] - true for cases with an open suspension or hold, false for the rest
+	 * @param {boolean} [params.suspended] - true for cases with an open suspension, false for the rest
 	 * @param {string} [params.q] - Staff only: a case, group, object, brand, campaign or subgroup id, or part of the account name, up to 100 characters. Ignored for other roles
 	 * @param {string} [params.brandId] - Staff only: only cases on this brand. Ignored for other roles
 	 * @param {string} [params.campaignId] - Staff only: only cases on this campaign. Ignored for other roles
@@ -354,5 +488,77 @@ export class Compliance {
 	async getFile({ fileId, options = {} }) {
 		this.client._require({ fileId });
 		return this.client(`/compliance/files/${encodeURIComponent(fileId)}`, { method: "GET", responseType: "arraybuffer", ...options });
+	}
+
+	/**
+	 * Get one entity's compliance measures for a range: counts, the period before, each measure against Signal House's
+	 * lines, the 7-day health, the standing and, for your group, the open items
+	 * @async
+	 * @roles api, admin, developer, billing, user
+	 * @param {Object} [params] - The read
+	 * @param {string} [params.groupId] - A group you can view; defaults to your active group
+	 * @param {string} [params.scope] - group (default), subgroup, brand, campaign or number
+	 * @param {string} [params.id] - The subgroup, brand, campaign or number; required unless scope is group
+	 * @param {string} [params.days] - today, 7 (default), 30 or 90; each counts today
+	 * @param {string} [params.children] - Also break the entity down by subgroup, brand, campaign or number
+	 * @param {RequestOptions} [params.options] - Additional options for the request
+	 * @returns {Promise<SdkResponse<any>>} A promise that resolves to `{ scope, id, groupId, days, window, updatedAt, entity, messaging, voice, health, standing, openItems?, children? }`
+	 */
+	async getMeasures({ groupId, scope, id, days, children, options = {} } = {}) {
+		const query = this.client._getQueryString({ groupId, scope, id, days, children });
+		return this.client(`/compliance/measures${query}`, { method: "GET", ...options });
+	}
+
+	/**
+	 * Get daily message counts for one entity and its group, for a trend chart, with the entity's suspensions in the range
+	 * @async
+	 * @roles api, admin, developer, billing, user
+	 * @param {Object} [params] - The read
+	 * @param {string} [params.groupId] - A group you can view; defaults to your active group
+	 * @param {string} [params.scope] - group (default), subgroup, brand, campaign or number
+	 * @param {string} [params.id] - The subgroup, brand, campaign or number; required unless scope is group
+	 * @param {string} [params.days] - 14, 30 (default) or 90
+	 * @param {RequestOptions} [params.options] - Additional options for the request
+	 * @returns {Promise<SdkResponse<any>>} A promise that resolves to `{ scope, id, days, points, lines, suspensions }`
+	 */
+	async getMeasureSeries({ groupId, scope, id, days, options = {} } = {}) {
+		const query = this.client._getQueryString({ groupId, scope, id, days });
+		return this.client(`/compliance/measures/series${query}`, { method: "GET", ...options });
+	}
+
+	/**
+	 * Get the compliance standing of each item on one page of a list, from one request
+	 * @async
+	 * @roles api, admin, developer, billing, user
+	 * @param {Object} params - The read
+	 * @param {string} [params.groupId] - A group you can view; defaults to your active group
+	 * @param {string} params.level - subgroup, brand, campaign or number
+	 * @param {string[]} params.ids - Up to 100 ids of that level
+	 * @param {string} [params.days] - today, 7 (default), 30 or 90
+	 * @param {RequestOptions} [params.options] - Additional options for the request
+	 * @returns {Promise<SdkResponse<any>>} A promise that resolves to `{ days, statuses }`, keyed by id
+	 */
+	async getStatuses({ groupId, level, ids, days, options = {} }) {
+		this.client._require({ level, ids });
+		const query = this.client._getQueryString({ groupId, level, ids: [].concat(ids).join(","), days });
+		return this.client(`/compliance/statuses${query}`, { method: "GET", ...options });
+	}
+
+	/**
+	 * Get the messages Signal House's content check stopped before sending, newest first
+	 * @async
+	 * @roles api, admin, developer, billing, user
+	 * @param {Object} [params] - The read
+	 * @param {string} [params.groupId] - A group you can view; defaults to your active group
+	 * @param {string} [params.days] - today, 7 (default), 30 or 90
+	 * @param {string} [params.category] - Only this reason, for example Phishing
+	 * @param {number} [params.page] - Page number, from 1
+	 * @param {number} [params.limit] - Messages per page, 1-100
+	 * @param {RequestOptions} [params.options] - Additional options for the request
+	 * @returns {Promise<SdkResponse<any>>} A promise that resolves to `{ data, total, page, limit, totalPages, categories, counts }`
+	 */
+	async getFlaggedMessages({ groupId, days, category, page, limit, options = {} } = {}) {
+		const query = this.client._getQueryString({ groupId, days, category, page, limit });
+		return this.client(`/compliance/flagged${query}`, { method: "GET", ...options });
 	}
 }

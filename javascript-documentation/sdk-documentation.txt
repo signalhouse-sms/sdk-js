@@ -410,8 +410,11 @@ BRANDS  (signalHouse.brands)
 
 CAMPAIGNS  (signalHouse.campaigns)
 --------------------------------------------------------------------------------
-  getCampaigns({ id, brandId, subgroupId, groupId, page, limit, status, search })
+  getCampaigns({ id, brandId, subgroupId, groupId, page, limit, status, search,
+                 includeTotal })
     List campaigns with filters.
+    includeTotal (optional boolean): with groupId, page and limit, true returns
+    { data, total, page, limit, totalPages } instead of the array.
     search: a string or an array; each value is sent as its own search key and every
     value must match. Free text matches campaignId, or campaignId and brandId on the
     staff list (no id/brandId/subgroupId/groupId). field:term searches campaignId or
@@ -974,8 +977,11 @@ NOTIFICATIONS  (signalHouse.notifications)
 NUMBERS  (signalHouse.numbers)
 --------------------------------------------------------------------------------
   getPhoneNumbers({ phoneNumber, campaignId, registrationId, brandId,
-                    subgroupId, groupId, currentTollFreeCarrier, search, page, limit })
+                    subgroupId, groupId, currentTollFreeCarrier, search, page, limit,
+                    includeTotal })
     List your phone numbers with filters.
+    includeTotal (optional boolean): with groupId, page and limit, true returns
+    { data, total, page, limit, totalPages } instead of the array.
     registrationId: filter to numbers provisioned under this registration.
     search: a string or an array; each value is sent as its own search key and every
     value must match. Free text matches phoneNumber and friendlyName; field:term searches
