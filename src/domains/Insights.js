@@ -135,6 +135,19 @@
  * @property {number} shareOfScope - Share of the scope's messages.
  * @property {string} status - The campaign's own report status.
  * @property {string|null} readyAt - When its first report is expected, while collecting.
+ * @property {InsightCampaignCompliance|null} compliance - What the Compliance page shows about it in the window, or null.
+ */
+
+/**
+ * What the Compliance page shows about a campaign to look at, over the report's window: carrier or network suspensions
+ * in a case the customer can see, and how many of its messages content checks blocked.
+ * @typedef {Object} InsightCampaignCompliance
+ * @property {Array<{by: string, startedAt: string, liftedAt: string|null, endedAt: string|null, caseId: string}>} blocks -
+ *   Suspensions that overlap the window, oldest first: who suspended it, when, when the carrier lifted it (null if it
+ *   was not lifted), when it stopped applying (lifted, its number released or its case closed; null while it holds)
+ *   and the case.
+ * @property {number} contentBlocked - Messages content checks blocked on the UTC days the window covers (whole days, so
+ *   up to a day either side of the window).
  */
 
 /**
@@ -267,7 +280,7 @@ export class Insights {
 	 * ones, or your own dates with startDate and endDate. status is ready with figures, collecting while the scope has too
 	 * little traffic or history, and disabled when AI Insights are off for the group. Without startDate and endDate,
 	 * figures come from the hourly report (UTC days); generatedAt says when they were computed. With them, figures are
-	 * read for your own dates and kept for 5 minutes; if they are not read within 3 seconds, the server is too busy to
+	 * read for your own dates and kept for 1 minute; if they are not read within 3 seconds, the server is too busy to
 	 * read them, or the read fails, the hourly report comes back instead, with its own window and UTC trend days. With no
 	 * hourly report yet, a collecting report comes back on your dates.
 	 * @async

@@ -86,6 +86,7 @@ The SDK organizes API endpoints into domain namespaces:
 | `signalHouse.campaigns` | 10DLC campaign creation and management |
 | `signalHouse.compliance` | Compliance cases: read cases, answer requirements, upload and download files; staff methods under `compliance.admin` |
 | `signalHouse.groups` | Group management |
+| `signalHouse.insights` | AI Insights: reports, what replies were about, the AI read of one message |
 | `signalHouse.landings` | Landing page creation and management |
 | `signalHouse.messages` | Send SMS/MMS/Group MMS, query messages, analytics |
 | `signalHouse.notifications` | Notification management |
@@ -350,6 +351,42 @@ await signalHouse.groups.updateGroup({
   groupData: {
     companyName: "Updated Company Name",
   },
+});
+```
+
+---
+
+### Insights
+
+Roles: api, admin, developer, billing, user. Rates are percentages, unrounded; `responseRate` is replies per 100 sends, so it goes above 100 when replies outnumber sends. Text with emphasis is `{ text, highlights }`, offsets in Unicode code points. The routes return 404 until AI Insights is enabled on the API.
+
+| Method | Parameters | Description |
+|--------|-----------|-------------|
+| `getInsightReport` | `{ groupId, level, id, windowDays, startDate, endDate, dateBounds }` | `GET /insights`. Report for a campaign, brand, subgroup or the account over 1, 7 or 30 days (default 7); `level` required, `id` required below account. `status` is ready, collecting or disabled |
+| `getReplyInsights` | `{ groupId, startDate, endDate, dateBounds, subgroupId, brandId, campaignId, phoneNumber, carrier, channel, region }` | `GET /insights/replies`. What replies were about: counts, sentiment, themes, up to 3 notable items. Range at most 31 days; `carrier` takes an array (a comma is part of a carrier name) |
+| `getMessageInsight` | `{ groupId, id }` | `GET /insights/message`. AI read of one message: a reply's intent, or a sent message's template figures for the last 7 days |
+
+```javascript
+// Campaign report for the last 30 days
+const report = await signalHouse.insights.getInsightReport({
+  groupId: "G0000001",
+  level: "campaign",
+  id: "C7L77MU",
+  windowDays: 30,
+});
+
+// What replies were about this week
+const replies = await signalHouse.insights.getReplyInsights({
+  groupId: "G0000001",
+  startDate: "2026-12-01",
+  endDate: "2026-12-07",
+  campaignId: "C7L77MU",
+});
+
+// AI read of one message
+const insight = await signalHouse.insights.getMessageInsight({
+  groupId: "G0000001",
+  id: "messageObjectId",
 });
 ```
 

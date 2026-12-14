@@ -198,6 +198,9 @@ export class Numbers {
    * Toll-Free numbers are ordered by quantity (not picked individually) and provisioned asynchronously;
    * per-number completion is delivered via webhook/polling, not in this response. The returned `orderId`
    * can be polled with {@link Numbers#getTollFreeOrderStatus} for the order's outcome.
+   *
+   * A 503 TOLL_FREE_ORDER_INCOMPLETE means only some of the order was queued (details: orderId, queued, quantity).
+   * Retry it with the same Idempotency-Key and the same body, never a new key: a new key orders every number again.
    * @async
    * @roles api, admin, developer, billing, user
    * @param {Object} params - The parameters for purchasing toll-free numbers

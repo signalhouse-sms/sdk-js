@@ -10,8 +10,9 @@
  * Migration API ships.
  *
  * Errors carry a code at `details.code`: MIGRATION_NOT_CONFIGURED (400), PROVIDER_CREDENTIALS_REJECTED (400; the
- * provider refused the key, or it was revoked), PROVIDER_KEY_NOT_STANDARD (400; a Twilio Main key), PROVIDER_ACCESS_DENIED
- * (400; the key can't read `details.resource`), PROVIDER_BUSY (429; `details.retryAfterSeconds`), PROVIDER_UNAVAILABLE
+ * provider refused the credentials, or the saved key was revoked), PROVIDER_KEY_NOT_CREATED (400; a Twilio Main key or
+ * Auth Token couldn't make the Standard key the import uses), PROVIDER_ACCESS_DENIED (400; the key can't read
+ * `details.resource`), PROVIDER_BUSY (429; `details.retryAfterSeconds`), PROVIDER_UNAVAILABLE
  * (502), MIGRATION_RATE_LIMITED (429; `details.retryAfterSeconds`), CONNECTION_NOT_FOUND (404), JOB_ALREADY_CREATED (409;
  * the connection already made the job `details.jobId`, and its key was deleted then), JOB_NOT_FOUND (404),
  * ITEM_NOT_FOUND (404), MIGRATION_PLAN_INVALID (400; `details.errors`, `details.warnings`), MIGRATION_FEES_CHANGED (409;
@@ -36,22 +37,24 @@ export class Migration {
 	 * @roles admin, api, developer, user, billing, signalhouse_admin, signalhouse_user, signalhouse_api
 	 * @param {Object} [params] - Optional parameters
 	 * @param {RequestOptions} [params.options] - Additional options for the request
-	 * @returns {Promise<SdkResponse<any>>} A promise that resolves to `{ providers: [{ provider, name, credentialFields: [{ key, label, help, secret? }], apiKeysUrl }] }`
+	 * @returns {Promise<SdkResponse<any>>} A promise that resolves to `{ providers: [{ provider, name, credentialFields: [{ key, label, help, secret? }], credentialMethods?: [{ key, label, help, fields }], apiKeysUrl }] }`. `credentialMethods` lists the ways to connect when there is more than one, each with its own fields; for Twilio, an API key or the Auth Token
 	 */
 	async getProviders({ options = {} } = {}) {
 		return this.client(`/migration/providers`, { method: "GET", ...options });
 	}
 
 	/**
-	 * Save a key to an account at another provider for 24 hours, so its records can be read and imported. The key is
-	 * checked with the provider first, stored encrypted, and never returned; connecting the same account again replaces
-	 * it. For Twilio, use a Standard API key made in the account being moved. Meant for the Signal House portal, and may
-	 * change.
+	 * Save a key to an account at another provider for 24 hours, so its records can be read and imported. The
+	 * credentials are checked with the provider first; the key is stored encrypted and never returned, and connecting
+	 * the same account again replaces it. For Twilio, give a Standard or Main API key made in the account being moved, or
+	 * the account's Auth Token. A Standard key is kept as given. A Main key or the Auth Token is used once to make a
+	 * Standard key named "Signal House Migration Assistant" in the account, and only that key is kept. Meant for the
+	 * Signal House portal, and may change.
 	 * @async
 	 * @roles admin, api, developer, user
 	 * @param {Object} params - The connection
 	 * @param {string} params.provider - The provider, e.g. "twilio"
-	 * @param {Object} params.credentials - The provider's credential fields, e.g. `{ accountSid, apiKeySid, apiKeySecret }` for Twilio
+	 * @param {Object} params.credentials - The provider's credential fields. For Twilio, `{ accountSid, apiKeySid, apiKeySecret }` or `{ accountSid, authToken }`
 	 * @param {string} [params.label] - Your own name for the connection, up to 100 characters
 	 * @param {RequestOptions} [params.options] - Additional options for the request
 	 * @returns {Promise<SdkResponse<any>>} A promise that resolves to `{ connection: { connectionId, provider, accountSid, label, expiresAt, createdAt } }`
@@ -196,7 +199,7 @@ export class Migration {
 	 * @param {string} params.jobId - The job (MGJ…)
 	 * @param {string} [params.groupId] - The group; staff only, required for staff
 	 * @param {RequestOptions} [params.options] - Additional options for the request
-	 * @returns {Promise<SdkResponse<any>>} A promise that resolves to `{ job: { jobId, provider, sourceAccountSid, subgroupId, feeTotal, open, numbersAtProvider, status, counts, items } }`; 404 JOB_NOT_FOUND
+	 * @returns {Promise<SdkResponse<any>>} A promise that resolves to `{ job: { jobId, provider, sourceAccountSid, subgroupId, keyCreatedBySignalHouse, createdKeyName, feeTotal, open, numbersAtProvider, status, counts, items } }`, where `keyCreatedBySignalHouse` says Signal House made the job's key in the provider account and `createdKeyName` is that key's name (null otherwise); 404 JOB_NOT_FOUND
 	 */
 	async getJob({ jobId, groupId, options = {} }) {
 		this.client._require({ jobId });
