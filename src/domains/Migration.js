@@ -31,13 +31,14 @@ export class Migration {
 	}
 
 	/**
-	 * List the providers a customer can move from, with the fields each one's connect form asks for and the provider's
-	 * page for managing API keys. Meant for the Signal House portal, and may change.
+	 * List the providers a customer can move from, with the fields each one's connect form asks for. The provider's page
+	 * for managing API keys depends on the account, so getJob gives it as the job's `apiKeysUrl`. Meant for the Signal
+	 * House portal, and may change.
 	 * @async
 	 * @roles admin, api, developer, user, billing, signalhouse_admin, signalhouse_user, signalhouse_api
 	 * @param {Object} [params] - Optional parameters
 	 * @param {RequestOptions} [params.options] - Additional options for the request
-	 * @returns {Promise<SdkResponse<any>>} A promise that resolves to `{ providers: [{ provider, name, credentialFields: [{ key, label, help, secret? }], credentialMethods?: [{ key, label, help, fields }], apiKeysUrl }] }`. `credentialMethods` lists the ways to connect when there is more than one, each with its own fields; for Twilio, an API key or the Auth Token
+	 * @returns {Promise<SdkResponse<any>>} A promise that resolves to `{ providers: [{ provider, name, credentialFields: [{ key, label, help, secret? }], credentialMethods?: [{ key, label, help, fields }] }] }`. `credentialMethods` lists the ways to connect when there is more than one, each with its own fields; for Twilio, an API key or the Auth Token
 	 */
 	async getProviders({ options = {} } = {}) {
 		return this.client(`/migration/providers`, { method: "GET", ...options });
@@ -188,18 +189,24 @@ export class Migration {
 
 	/**
 	 * Get one migration job, with every item's status read live from the brands, campaigns and port requests it made.
-	 * `status` is NEEDS_ATTENTION while something waits for you, IN_PROGRESS while carriers review, then COMPLETED or
-	 * COMPLETED_WITH_ERRORS; `open` stays true until every brand and campaign has settled. Brand items carry `brand`,
-	 * campaign items `campaign` and `waitingFor` (NUMBERS, BRAND or FUNDS), port items `readyToPort`, `notReadyReason`,
-	 * `portRequests`, `numbersArrived` and `prefill`, the fields a port request is opened with. For the Signal House
-	 * portal; may change
+	 * `status` is NEEDS_ATTENTION while something waits for you (a port request on hold among them), IN_PROGRESS while
+	 * carriers review, PORTING while port requests are under way, then COMPLETED or COMPLETED_WITH_ERRORS; `open` stays
+	 * true until every brand and campaign has settled and every requested number has ported, `registering` until every
+	 * brand and campaign has settled, and `numbersAtProvider` until every number of an open port item has ported. Each item's `error` is `{ code, message, fields, at }`, where
+	 * `fields` names the campaign fields a retry can correct; a skipped item's is null. Brand items carry `brand`,
+	 * campaign items `campaign`, `waitingFor` (NUMBERS, BRAND or FUNDS) and, while a retry is offered, `campaignData`,
+	 * the campaign fields Signal House holds for it. Port items carry `readyToPort`, `notReadyReason`, `coverage`
+	 * (`{ notRequested, requested, onHold, ported }`, each a list of the item's numbers), `portRequests` (each
+	 * `{ id, status, onHoldReason, createdAt }`), `numbersArrived` and `prefill`, the fields a port request is opened
+	 * with, which include the business name and owner's address of the numbers' brand when there is one. For the Signal
+	 * House portal; may change
 	 * @async
 	 * @roles admin, api, developer, user, billing, signalhouse_admin, signalhouse_user, signalhouse_api
 	 * @param {Object} params - The lookup
 	 * @param {string} params.jobId - The job (MGJ…)
 	 * @param {string} [params.groupId] - The group; staff only, required for staff
 	 * @param {RequestOptions} [params.options] - Additional options for the request
-	 * @returns {Promise<SdkResponse<any>>} A promise that resolves to `{ job: { jobId, provider, sourceAccountSid, subgroupId, keyCreatedBySignalHouse, createdKeyName, feeTotal, open, numbersAtProvider, status, counts, items } }`, where `keyCreatedBySignalHouse` says Signal House made the job's key in the provider account and `createdKeyName` is that key's name (null otherwise); 404 JOB_NOT_FOUND
+	 * @returns {Promise<SdkResponse<any>>} A promise that resolves to `{ job: { jobId, provider, sourceAccountSid, subgroupId, keyCreatedBySignalHouse, createdKeyName, apiKeysUrl, feeTotal, open, registering, numbersAtProvider, status, counts, items } }`, where `keyCreatedBySignalHouse` says Signal House made the job's key in the provider account, `createdKeyName` is that key's name (null otherwise) and `apiKeysUrl` is the provider's page for that account's API keys; 404 JOB_NOT_FOUND
 	 */
 	async getJob({ jobId, groupId, options = {} }) {
 		this.client._require({ jobId });

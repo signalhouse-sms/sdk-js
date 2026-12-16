@@ -49,7 +49,7 @@
  * @property {string} [state] - The state of the user's address (optional)
  * @property {string} [country] - The country of the user's address (optional)
  * @property {string} [postalCode] - The postal code of the user's address (optional)
- * @property {string} [status] - The status of the user (e.g., "active", "inactive")
+ * @property {string} [status] - The status of the user (e.g., "active", "inactive"). Setting an API key to "inactive" revokes it permanently: a revoked key cannot be reactivated. A developer may set a customer API key in the developer's active group to "inactive" (from an interactive session, not a connector token), but cannot set "active" or update a human user.
  * @property {string[]} [allowedIps] - Customer API keys only: replace the key's allowed IPv4/IPv6 addresses or CIDR ranges ([] removes the restriction). Requires an interactive admin or developer session; an API key cannot change its own restrictions.
  * @property {string[]} [allowedCountries] - Customer API keys only: replace the key's allowed ISO 3166-1 alpha-2 country codes ([] removes the restriction). Requires an interactive admin or developer session.
  * @property {string[]} [allowedDestinationCountries] - Customer API keys only: replace the countries the key may send messages to ([] allows any country). Requires an interactive admin or developer session.
@@ -172,9 +172,11 @@ export class Users {
 	}
 
 	/**
-	 * Update an existing user's information with the specified user data
+	 * Update an existing user's information with the specified user data. A developer may only revoke a customer
+	 * API key in the developer's active group (status "inactive") or change that key's restrictions; it cannot reactivate a key,
+	 * change any other field, or update a human user.
 	 * @async
-	 * @roles api, admin, self
+	 * @roles api, admin, self, developer
 	 * @param {Object} params - The parameters for updating a user (see UpdateUserData typedef for details)
 	 * @param {string} params.id - The ID of the user to update
 	 * @param {UpdateUserData} params.data - The data to update for the user

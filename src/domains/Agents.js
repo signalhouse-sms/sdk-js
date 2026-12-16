@@ -634,14 +634,17 @@ export class Agents {
 	/**
 	 * Pause an agent on one conversation (its number + one contact). The agent stops answering that contact
 	 * on that number until the conversation is resumed; there is no timer. The conversation's pending
-	 * replies are rejected. Pausing a paused conversation keeps the original pause.
+	 * replies are rejected. Pausing a paused conversation keeps the original pause, unless the number's previous owner left it: that pause is replaced.
 	 * @async
 	 * @roles api, admin, developer, billing, user
 	 * @param {Object} params - The parameters for the pause.
 	 * @param {string} params.channel - The channel; must be "sms".
 	 * @param {string} params.endpointValue - The agent's number: 10 to 15 digits, country code included, no "+".
 	 * @param {string} params.contactIdentifier - The contact's number: 10 to 15 digits, country code included, no "+".
-	 * @param {Object} [params.pauseData] - `{ reason? }`: "human_reply" or "manual" (the default).
+	 * @param {Object} [params.pauseData] - `{ reason?, expectedSubgroupId? }`. `reason` is "human_reply" or "manual"
+	 *   (the default). `expectedSubgroupId` is the subgroup you believe the number's agent belongs to; if the number
+	 *   belongs to another subgroup, the call returns 409 and changes nothing. Omitting it (undefined) pauses with no
+	 *   owner check, so do not pass the result of an owner lookup that came back empty.
 	 * @param {RequestOptions} [params.options] - Additional options for the request.
 	 * @throws {Error} Throws an error if channel, endpointValue, or contactIdentifier is missing.
 	 * @returns {Promise<SdkResponse<AgentContactPause>>} - The pause returned from the server.
@@ -662,16 +665,28 @@ export class Agents {
 	 * @param {string} params.channel - The channel; must be "sms".
 	 * @param {string} params.endpointValue - The agent's number: 10 to 15 digits, country code included, no "+".
 	 * @param {string} params.contactIdentifier - The contact's number: 10 to 15 digits, country code included, no "+".
+	 * @param {string} [params.expectedSubgroupId] - The subgroup you believe owns the pause. If the pause or the number
+	 *   belongs to another subgroup, the call returns 409 and changes nothing. Omitting it (undefined) resumes with no
+	 *   owner check, so do not pass the result of an owner lookup that came back empty.
 	 * @param {RequestOptions} [params.options] - Additional options for the request.
-	 * @throws {Error} Throws an error if channel, endpointValue, or contactIdentifier is missing.
+	 * @throws {Error} Throws an error if channel, endpointValue, or contactIdentifier is missing, or if
+	 *   expectedSubgroupId is given and is not a string.
 	 * @returns {Promise<SdkResponse<AgentContactPause>>} - The removed pause returned from the server.
 	 */
-	async resumeAgentConversation({ channel, endpointValue, contactIdentifier, options = {} }) {
+	async resumeAgentConversation({ channel, endpointValue, contactIdentifier, expectedSubgroupId, options = {} }) {
 		this.client._require({ channel, endpointValue, contactIdentifier });
+		if (expectedSubgroupId !== undefined && typeof expectedSubgroupId !== "string") {
+			// An empty array would drop out of the query and remove the owner check.
+			const error = /** @type {Error & { status?: number }} */ (new Error("expectedSubgroupId must be a string"));
+			error.name = "SignalHouseValidationError";
+			error.status = 400;
+			throw error;
+		}
 		const safeChannel = encodeURIComponent(channel);
 		const safeEndpointValue = encodeURIComponent(endpointValue);
 		const safeContactIdentifier = encodeURIComponent(contactIdentifier);
-		return this.client(`/agent/pauses/${safeChannel}/${safeEndpointValue}/${safeContactIdentifier}`, { method: "DELETE", ...options });
+		const queryString = this.client._getQueryString({ expectedSubgroupId });
+		return this.client(`/agent/pauses/${safeChannel}/${safeEndpointValue}/${safeContactIdentifier}${queryString}`, { method: "DELETE", ...options });
 	}
 
 	/**
