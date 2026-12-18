@@ -168,6 +168,8 @@ test("getMeasures and getMeasureSeries send only the given scope, id, range and 
 	assert.equal(calls[1].path, "/compliance/measures");
 	await compliance.getMeasureSeries({ scope: "number", id: "15125550100", days: "14" });
 	assert.equal(calls[2].path, "/compliance/measures/series?scope=number&id=15125550100&days=14");
+	await compliance.getMeasures({ children: "number", childrenSortBy: "optOutRate", childrenSortOrder: "asc", includeCallingTables: true });
+	assert.equal(calls[3].path, "/compliance/measures?children=number&childrenSortBy=optOutRate&childrenSortOrder=asc&includeCallingTables=true");
 });
 
 test("getStatuses joins the ids and requires a level", async () => {

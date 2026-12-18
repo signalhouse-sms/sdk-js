@@ -501,11 +501,14 @@ export class Compliance {
 	 * @param {string} [params.id] - The subgroup, brand, campaign or number; required unless scope is group
 	 * @param {string} [params.days] - today, 7 (default), 30 or 90; each counts today
 	 * @param {string} [params.children] - Also break the entity down by subgroup, brand, campaign or number
+	 * @param {string} [params.childrenSortBy] - With children: name, standing, outbound, spamReportedNumbers, optOutRate, carrierFilteringRate, flaggedRate or optOutSends
+	 * @param {string} [params.childrenSortOrder] - Direction of childrenSortBy: asc or desc (default)
+	 * @param {boolean} [params.includeCallingTables] - Also return `calling`: the numbers that placed calls, riskiest first, and the same calls per subgroup
 	 * @param {RequestOptions} [params.options] - Additional options for the request
-	 * @returns {Promise<SdkResponse<any>>} A promise that resolves to `{ scope, id, groupId, days, window, updatedAt, entity, messaging, voice, health, standing, openItems?, children? }`
+	 * @returns {Promise<SdkResponse<any>>} A promise that resolves to `{ scope, id, groupId, days, window, updatedAt, entity, messaging, voice, health, standing, openItems?, children?, calling? }`
 	 */
-	async getMeasures({ groupId, scope, id, days, children, options = {} } = {}) {
-		const query = this.client._getQueryString({ groupId, scope, id, days, children });
+	async getMeasures({ groupId, scope, id, days, children, childrenSortBy, childrenSortOrder, includeCallingTables, options = {} } = {}) {
+		const query = this.client._getQueryString({ groupId, scope, id, days, children, childrenSortBy, childrenSortOrder, includeCallingTables });
 		return this.client(`/compliance/measures${query}`, { method: "GET", ...options });
 	}
 

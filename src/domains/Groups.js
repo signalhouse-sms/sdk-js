@@ -30,7 +30,49 @@ export class Groups {
 				},
 
 				/**
-				 * Get a list of all groups with optional pagination and search
+				 * Get a group's staff dashboard figures for a date range: messaging per region and channel, month-over-month
+				 * growth, campaign counts by status, messaging and spend trends by month and week, and revenue. Only the most
+				 * specific id filter applies (phoneNumber, then campaignId, brandId, subgroupId). Spend follows only a subgroup
+				 * filter. `me.canSeeRevenue` says whether the caller's role may see the revenue card.
+				 * @async
+				 * @roles signalhouse
+				 * @param {Object} params - The dashboard filters.
+				 * @param {string} params.groupId - The group.
+				 * @param {string} [params.startDate] - First day, "YYYY-MM-DD" UTC; send with endDate. Default: the last 30 days.
+				 * @param {string} [params.endDate] - Last day, "YYYY-MM-DD" UTC; at most 366 days after startDate, both included.
+				 * @param {string|string[]} [params.subgroupId] - Only these subgroups.
+				 * @param {string|string[]} [params.brandId] - Only these brands.
+				 * @param {string|string[]} [params.campaignId] - Only these campaigns.
+				 * @param {string|string[]} [params.phoneNumber] - Only these numbers.
+				 * @param {string|string[]} [params.channel] - Only these channels: "tenDLC", "tollFree", "shortCode", "virtualLongCode".
+				 * @param {string|string[]} [params.region] - Only these regions: "US", "CA", "GB".
+				 * @param {RequestOptions} [params.options] - Additional options for the request.
+				 * @returns {Promise<SdkResponse<any>>} - `{ range, filters, me, messaging, campaignStatus, trends, revenue }`.
+				 */
+				getDashboard: async ({ groupId, startDate, endDate, subgroupId, brandId, campaignId, phoneNumber, channel, region, options = {} }) => {
+					this.client._require({ groupId });
+					const queryString = this.client._getQueryString({ groupId, startDate, endDate, subgroupId, brandId, campaignId, phoneNumber, channel, region });
+					return this.client(`/group/dashboard${queryString}`, { method: "GET", ...options });
+				},
+
+				/**
+				 * Get when a group registered and first reached each launch step: number purchased, brand verified, campaign
+				 * created, campaign approved and first message sent. A step is null until it happens.
+				 * @async
+				 * @roles signalhouse
+				 * @param {Object} params - The parameters.
+				 * @param {string} params.groupId - The group.
+				 * @param {RequestOptions} [params.options] - Additional options for the request.
+				 * @returns {Promise<SdkResponse<any>>} - `{ registeredAt, steps }`.
+				 */
+				getLaunch: async ({ groupId, options = {} }) => {
+					this.client._require({ groupId });
+					const queryString = this.client._getQueryString({ groupId });
+					return this.client(`/group/launch${queryString}`, { method: "GET", ...options });
+				},
+
+				/**
+				 * Get a list of all groups with optional pagination, search, filters and sort
 				 * @async
 				 * @roles signalhouse
 				 * @param {Object} params - The parameters for getting groups
@@ -40,11 +82,23 @@ export class Groups {
 				 *   the Group ID, group name or company name, or `field:term` to search groupId, groupName or groupCompanyName only.
 				 *   Each term is 3 to 100 characters, and at most 5 values
 				 * @param {boolean} [params.includeTotal] - With page and limit, return `{ data, total, page, limit, totalPages }`
+				 * @param {string} [params.sortBy] - "groupId", "groupName", "groupCompanyName", "createdAt", "status", "complianceStatus",
+				 *   or a summary field: "subgroups", "brands", "campaigns", "phoneNumbers", "subscriptionName" or "renewalDate". Without
+				 *   it a search is in relevance order and any other list is in groupId order
+				 * @param {string} [params.sortOrder] - Direction of sortBy ("asc" or "desc", default "desc")
+				 * @param {string|string[]} [params.status] - Only groups in one of these statuses
+				 * @param {string[]} [params.groupIds] - Only these groups, at most 100
+				 * @param {string|string[]} [params.complianceStatus] - Only groups in one of these KYC states ("unverified", "pending", "verified", "rejected")
+				 * @param {string|string[]} [params.products] - Only groups that selected one of these products at signup
+				 * @param {string|string[]} [params.subscriptionTemplateId] - Only groups on one of these plans; "custom" is a plan with no template
+				 * @param {string|string[]} [params.renewalMonth] - Only groups whose plan renews in one of these months ("YYYY-MM", UTC)
+				 * @param {boolean} [params.includeSummary] - Add `summary` to each group: its stored counts, current plan and products,
+				 *   each null until first stored, and its available balance, account owner and CSM names, read for the page
 				 * @param {RequestOptions} [params.options] - Additional options for the request
 				 * @returns {Promise<SdkResponse<any>>} - The list of groups returned from the server, or the envelope with includeTotal
 				 */
-				getGroups: async ({ page, limit, search, includeTotal, options = {} }) => {
-					const filters = { page, limit, search, includeTotal };
+				getGroups: async ({ page, limit, search, includeTotal, sortBy, sortOrder, status, groupIds, complianceStatus, products, subscriptionTemplateId, renewalMonth, includeSummary, options = {} }) => {
+					const filters = { page, limit, search, includeTotal, sortBy, sortOrder, status, groupIds, complianceStatus, products, subscriptionTemplateId, renewalMonth, includeSummary };
 					const queryString = this.client._getQueryString(filters);
 					return this.client(`/group${queryString}`, { method: "GET", ...options });
 				},

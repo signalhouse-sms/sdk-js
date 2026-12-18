@@ -22,7 +22,8 @@
  */
 
 /**
- * The agent's launch text. Every field is required before submit, the opt-in URL and the launch video included.
+ * The agent's launch text. Every field but launchUseCases is required before the launch request, the opt-in URL and the
+ * launch video included.
  * @typedef {Object} RcsAgentConsent
  * @property {string} [optInDetails] - How recipients opt in (filled from the campaign's messageFlow when blank)
  * @property {string} [optInUrl] - HTTPS page that shows the opt-in
@@ -33,6 +34,9 @@
  * @property {string} [campaignDescription] - What the agent sends (filled from the campaign's description)
  * @property {string[]} [messageExamples] - 1-6 example messages (filled from the campaign's samples)
  * @property {("UP_TO_10K"|"10K_100K"|"100K_500K"|"500K_1M"|"1M_PLUS")} [estimatedMonthlyVolume] - Expected monthly volume
+ * @property {string[]|null} [launchUseCases] - What the launch request says the agent sends: 1-5 of ALERTS, CHAT, DONATION, EDUCATION,
+ *   FRAUD_ALERTS, PROMOTIONAL_MARKETING, PUBLIC_SERVICE_ANNOUNCEMENT, TWO_FACTOR_AUTHENTICATION, VOTING_POLLING, POLITICAL,
+ *   M2M and SWEEPSTAKES_CONTEST. Never set, it defaults from useCase; on update, null clears a saved choice
  * @property {string} [launchVideoUrl] - HTTPS video of the opt-in flow
  */
 

@@ -340,8 +340,8 @@ export class Campaigns {
    * @param {number} [params.limit] - The number of items per page
    * @param {string} [params.status] - The status of the campaign to filter by
    * @param {string|string[]} [params.search] - Search terms, each sent as its own `search` key; every term must match. With brandId, subgroupId or groupId, free text matches campaignId; on the staff-only list (no id/brandId/subgroupId/groupId) it matches campaignId and brandId. `field:term` searches campaignId or brandId. Each term is 3 to 100 characters, at most 5 terms.
-   * @param {string} [params.sortBy] - Field to sort by (e.g. "createdAt", "campaignId", "brandId", "groupId", "subgroupId", "usecase", "status")
-   * @param {string} [params.sortOrder] - Sort direction ("asc" or "desc")
+   * @param {string} [params.sortBy] - With groupId, or on the staff-only list: the field to sort by ("createdAt", "campaignId", "brandId", "groupId", "subgroupId", "usecase" or "status"). Without it a group's list is in campaignId order.
+   * @param {string} [params.sortOrder] - Direction of sortBy ("asc" or "desc", default "desc")
    * @param {string} [params.registrationType] - Filter by registration type ("TEN_DLC", "TOLL_FREE", or "SHORT_CODE")
    * @param {boolean} [params.includeTotal] - With groupId, page and limit: when true, return `{ data, total, page, limit, totalPages }` instead of the array
    * @param {RequestOptions} [params.options] - Additional options for the request

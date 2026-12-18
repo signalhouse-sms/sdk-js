@@ -411,8 +411,10 @@ BRANDS  (signalHouse.brands)
 CAMPAIGNS  (signalHouse.campaigns)
 --------------------------------------------------------------------------------
   getCampaigns({ id, brandId, subgroupId, groupId, page, limit, status, search,
-                 includeTotal })
+                 sortBy, sortOrder, includeTotal })
     List campaigns with filters.
+    sortBy (with groupId): campaignId, brandId, subgroupId, createdAt, status or usecase.
+    sortOrder: asc or desc (default).
     includeTotal (optional boolean): with groupId, page and limit, true returns
     { data, total, page, limit, totalPages } instead of the array.
     search: a string or an array; each value is sent as its own search key and every
@@ -1012,9 +1014,13 @@ NOTIFICATIONS  (signalHouse.notifications)
 NUMBERS  (signalHouse.numbers)
 --------------------------------------------------------------------------------
   getPhoneNumbers({ phoneNumber, campaignId, registrationId, brandId,
-                    subgroupId, groupId, currentTollFreeCarrier, search, page, limit,
-                    includeTotal })
+                    subgroupId, groupId, currentTollFreeCarrier, released, search,
+                    page, limit, status, sortBy, sortOrder, includeTotal })
     List your phone numbers with filters.
+    status (with groupId): PENDING, IN_PROGRESS, READY, DEACTIVATED, PENDING_RELEASE or
+    RELEASED. RELEASED needs released: true, and released: true takes no other status.
+    sortBy (with groupId): phoneNumber, createdAt, status or campaignId.
+    sortOrder: asc or desc (default).
     includeTotal (optional boolean): with groupId, page and limit, true returns
     { data, total, page, limit, totalPages } instead of the array.
     registrationId: filter to numbers provisioned under this registration.
@@ -1103,8 +1109,12 @@ SHORTLINKS  (signalHouse.shortlinks)
 
 SUBGROUPS  (signalHouse.subgroups)
 --------------------------------------------------------------------------------
-  getSubgroups({ id, groupId, search, page, limit })
+  getSubgroups({ id, groupId, search, page, limit, sortBy, sortOrder, includeTotal })
     List subgroups with filters.
+    sortBy (with groupId): subgroupId, subgroupName, createdAt or status.
+    sortOrder: asc or desc (default).
+    includeTotal (optional boolean): with groupId, page and limit, true returns
+    { data, total, page, limit, totalPages } instead of the array.
     search: a string or an array; each value is sent as its own search key and every
     value must match. Free text matches subgroupId, subgroupName and subgroupCompanyName;
     field:term searches one of them. Each term is 3 to 100 characters, at most 5 terms;

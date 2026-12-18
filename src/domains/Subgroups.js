@@ -91,11 +91,14 @@ export class Subgroups {
 	 * @param {string|string[]} [params.search] - Search terms, each sent as its own `search` key; every term must match. Free text matches subgroupId, subgroupName and subgroupCompanyName; `field:term` searches one of those fields. Each term is 3 to 100 characters, at most 5 terms.
 	 * @param {number} [params.page] - The page number for pagination
 	 * @param {number} [params.limit] - The number of items per page for pagination
+	 * @param {string} [params.sortBy] - With groupId: the field to sort by ("subgroupId", "subgroupName", "createdAt" or "status"). Without it the list is in subgroupId order.
+	 * @param {string} [params.sortOrder] - Direction of sortBy ("asc" or "desc", default "desc")
+	 * @param {boolean} [params.includeTotal] - With groupId, page and limit: when true, return `{ data, total, page, limit, totalPages }` instead of the array
 	 * @param {RequestOptions} [params.options] - Additional options for the request
-	 * @returns {Promise<SdkResponse<any>>} - The list of subgroups returned from the server
+	 * @returns {Promise<SdkResponse<any>>} - The list of subgroups returned from the server, or the includeTotal envelope
 	 */
-	async getSubgroups({ id, groupId, search, page, limit, options = {} }) {
-		const filters = { id, groupId, search, page, limit };
+	async getSubgroups({ id, groupId, search, page, limit, sortBy, sortOrder, includeTotal, options = {} }) {
+		const filters = { id, groupId, search, page, limit, sortBy, sortOrder, includeTotal };
 		const queryString = this.client._getQueryString(filters);
 		return this.client(`/subgroup${queryString}`, { method: "GET", ...options });
 	}

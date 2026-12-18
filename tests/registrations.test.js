@@ -347,6 +347,17 @@ test("getPhoneNumbers and getCampaigns forward includeTotal and leave it out whe
 	assert.equal(params(calls[2].path).has("includeTotal"), false);
 });
 
+test("the subgroup, campaign and number lists forward their sort, status and total", async () => {
+	const { client, calls } = captureClient();
+	const sort = { groupId: "G1", sortBy: "createdAt", sortOrder: "desc" };
+	await new Subgroups(client, false).getSubgroups({ ...sort, page: 1, limit: 25, includeTotal: true });
+	await new Campaigns(client).getCampaigns(sort);
+	await new Numbers(client).getPhoneNumbers({ ...sort, status: "READY" });
+	assert.deepEqual(params(calls[0].path), new URLSearchParams({ groupId: "G1", page: "1", limit: "25", sortBy: "createdAt", sortOrder: "desc", includeTotal: "true" }));
+	assert.deepEqual(params(calls[1].path), new URLSearchParams(sort));
+	assert.deepEqual(params(calls[2].path), new URLSearchParams({ groupId: "G1", status: "READY", sortBy: "createdAt", sortOrder: "desc" }));
+});
+
 test("getBrands forwards currentTollFreeCarrier", async () => {
 	const { client, calls } = captureClient();
 	await new Brands(client).getBrands({ groupId: "G0000001", currentTollFreeCarrier: true, options: { token: "session" } });
