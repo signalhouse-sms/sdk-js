@@ -184,15 +184,85 @@ export class Campaigns {
           return this.client(`/campaign/reject/${safeCampaignId}`, { method: 'POST', ...options });
         },
         /**
-         * Get CNP campaigns shared with Signal House
+         * List the CNP campaigns CSPs have shared with Signal House, newest share first. Reads Signal House's own
+         * share records and never calls TCR. JS SDK only by design.
          * @async
          * @roles signalhouse
-         * @param {Object} params - The parameters for retrieving CNP campaigns
+         * @param {Object} [params] - The filters for the list
+         * @param {string} [params.reviewStatus] - PENDING_REVIEW, APPROVED or DECLINED
+         * @param {string} [params.tcrStatus] - ACTIVE or EXPIRED
+         * @param {boolean} [params.withdrawn] - true for campaigns the CSP withdrew, false for those still shared
+         * @param {string} [params.groupId] - Only campaigns assigned to this account
+         * @param {string} [params.search] - Matches the campaign id, CSP id, CSP name or brand name (up to 100 characters)
+         * @param {number} [params.page] - Page number (default 1)
+         * @param {number} [params.limit] - Results per page (default 25, at most 100)
          * @param {RequestOptions} [params.options] - Additional options for the request
-         * @returns {Promise<SdkResponse<Array>>} The response from the server
+         * @returns {Promise<SdkResponse<any>>} The response from the server: `{ data, total, page, limit, totalPages }`, each row a share record plus `suggestedGroup` and `campaign`
          */
-        getCNPCampaigns: async ({ options = {} } = {}) => {
-          return this.client(`/campaign/cnp`, { method: 'GET', ...options });
+        getCNPCampaigns: async ({ reviewStatus, tcrStatus, withdrawn, groupId, search, page, limit, options = {} } = {}) => {
+          const queryString = this.client._getQueryString({ reviewStatus, tcrStatus, withdrawn, groupId, search, page, limit });
+          return this.client(`/campaign/cnp${queryString}`, { method: 'GET', ...options });
+        },
+        /**
+         * Read one CNP campaign shared with Signal House. The share is refreshed from TCR first; when TCR can't be
+         * read, the stored share is returned with `refreshError` set. Answers 404 when no share has this id. JS SDK
+         * only by design.
+         * @async
+         * @roles signalhouse
+         * @param {Object} params - The parameters for reading the share
+         * @param {string} params.campaignId - The TCR campaign ID
+         * @param {RequestOptions} [params.options] - Additional options for the request
+         * @throws {Error} Throws an error if the campaignId parameter is missing
+         * @returns {Promise<SdkResponse<any>>} The response from the server: `{ share, campaign, suggestedGroup, refreshedAt, refreshError }`
+         */
+        getCNPCampaign: async ({ campaignId, options = {} }) => {
+          this.client._require({ campaignId });
+          const safeCampaignId = encodeURIComponent(campaignId);
+          return this.client(`/campaign/cnp/${safeCampaignId}`, { method: 'GET', ...options });
+        },
+        /**
+         * Approve a shared CNP campaign into a customer account. Reserves the account's campaign fee and creates the
+         * campaign, which goes to the carriers once its first number is assigned. JS SDK only by design.
+         * @async
+         * @roles signalhouse
+         * @param {Object} params - The parameters for approving the campaign
+         * @param {string} params.campaignId - The TCR campaign ID
+         * @param {string} params.groupId - The account the campaign joins; it must be active and verified
+         * @param {string} params.subgroupId - The account's subgroup the campaign joins
+         * @param {boolean} params.confirmAccount - Must be true: confirms the CSP owns this account
+         * @param {RequestOptions} [params.options] - Additional options for the request
+         * @throws {Error} Throws an error if the campaignId, groupId or subgroupId parameter is missing
+         * @returns {Promise<SdkResponse<any>>} The response from the server: `{ share, campaign }`
+         */
+        approveCNPCampaign: async ({ campaignId, groupId, subgroupId, confirmAccount, options = {} }) => {
+          this.client._require({ campaignId, groupId, subgroupId });
+          const safeCampaignId = encodeURIComponent(campaignId);
+          return this.client(`/campaign/cnp/${safeCampaignId}/approve`, {
+            method: 'POST', body: { groupId, subgroupId, confirmAccount }, ...options,
+          });
+        },
+        /**
+         * Decline a shared CNP campaign in TCR; the CSP sees the explanation and categories there. Only a campaign
+         * never submitted to the carriers can be declined. JS SDK only by design.
+         * @async
+         * @roles signalhouse
+         * @param {Object} params - The parameters for declining the campaign
+         * @param {string} params.campaignId - The TCR campaign ID
+         * @param {string} params.explanation - Why the campaign was declined (1 to 2,048 characters)
+         * @param {Array<string>} params.rejectionCategories - One or more of BRAND_INCONSISTENCIES, CALL_TO_ACTION, CAMPAIGN_DESCRIPTION_OR_ATTRIBUTES, DISALLOWED_CONTENT, MANDATORY_MESSAGE_TERMINOLOGY, PRIVACY_POLICY, SAMPLE_MESSAGE, TERMS_AND_CONDITIONS, OTHER
+         * @param {string} [params.groupId] - Records the account the campaign belongs to; requires confirmAccount
+         * @param {string} [params.subgroupId] - Records the account's subgroup; requires groupId
+         * @param {boolean} [params.confirmAccount] - Must be true when groupId is given
+         * @param {RequestOptions} [params.options] - Additional options for the request
+         * @throws {Error} Throws an error if the campaignId, explanation or rejectionCategories parameter is missing
+         * @returns {Promise<SdkResponse<any>>} The response from the server: `{ share }`
+         */
+        declineCNPCampaign: async ({ campaignId, explanation, rejectionCategories, groupId, subgroupId, confirmAccount, options = {} }) => {
+          this.client._require({ campaignId, explanation, rejectionCategories });
+          const safeCampaignId = encodeURIComponent(campaignId);
+          return this.client(`/campaign/cnp/${safeCampaignId}/decline`, {
+            method: 'POST', body: { explanation, rejectionCategories, groupId, subgroupId, confirmAccount }, ...options,
+          });
         },
         /**
          * Transition a Short Code campaign's review status. A customer-visible reason is
@@ -369,6 +439,10 @@ export class Campaigns {
    * `source` is CARRIER, UPSTREAM or BRAND (the carrier suspended the whole brand). A suspension applies to one
    * carrier, so `status` stays ACTIVE. Subscribe to the CAMPAIGN_SUSPENDED / CAMPAIGN_UNSUSPENDED webhook events
    * to be told when an entry opens or is lifted.
+   *
+   * On a CNP campaign (its `cnp` field is set), `brandId` is the TCR brand ID and there is no Signal House
+   * brand record for it, so the brand's details are in `cnp.brand`: `{ brandId, displayName, companyName,
+   * entityType, website, email, phone }`.
    * @returns {Promise<SdkResponse<Array|Object>>} The response from the server - an array, or { data, total, page, limit, totalPages } on the staff-only list with page and limit, or with groupId, page, limit and includeTotal
    */
   async getCampaigns({
@@ -453,6 +527,27 @@ export class Campaigns {
     this.client._require({ groupId });
     const queryString = this.client._getQueryString({ groupId });
     return this.client(`/campaign/throughput-usage${queryString}`, { method: 'GET', ...options });
+  }
+
+  /**
+   * List an account's CNP campaigns, newest share first. A CNP campaign is one a CSP registered in its own TCR account
+   * and shared with Signal House; it shows up here only after Signal House staff approve or decline it for this
+   * account.
+   * @async
+   * @roles api, admin, developer, billing, user
+   * @param {Object} params - Parameters for listing the account's CNP campaigns
+   * @param {string} params.groupId - Group identifier
+   * @param {number} [params.page] - Page number (default 1)
+   * @param {number} [params.limit] - Results per page (default 25, at most 100)
+   * @param {RequestOptions} [params.options] - Additional request options
+   * @throws {Error} Throws an error if the groupId parameter is missing
+   * @returns {Promise<SdkResponse<any>>} A promise that resolves to `{ data, total, page, limit, totalPages }`. Each row is `{ campaignId, cspId, cspName, sharedAt, tcrStatus, sharingStatus, reviewStatus, reviewedAt, decline, withdrawnAt, withdrawnReason, brand, usecase, description, campaign }`; `decline` is `{ explanation, rejectionCategories, declinedAt }` or null, and `campaign` is `{ status, electedAt, submissionQueuedAt, lastError, recheckRequestedAt }` or null when this account has no campaign for it.
+   */
+  async getGroupCNPCampaigns({ groupId, page, limit, options = {} }) {
+    this.client._require({ groupId });
+    const safeGroupId = encodeURIComponent(groupId);
+    const queryString = this.client._getQueryString({ page, limit });
+    return this.client(`/campaign/cnp/group/${safeGroupId}${queryString}`, { method: 'GET', ...options });
   }
 
   /**
@@ -637,7 +732,8 @@ export class Campaigns {
   }
 
   /**
-   * Update an existing campaign
+   * Update an existing campaign.
+   * For a CNP campaign (its `cnp` field is set), only `tag` can change; any other field returns 400 "This is a CNP campaign registered in your own TCR account. Change it in TCR and we'll pick up the changes automatically. Only the tag can be changed here."
    * @async
    * @roles api, admin, developer, billing, user
    * @param {Object} params - The parameters for updating the campaign (see UpdateCampaignData typedef for details)
@@ -671,7 +767,8 @@ export class Campaigns {
   }
 
   /**
-   * Delete an existing campaign (mark it as EXPIRED). The campaign will still be retrievable
+   * Delete an existing campaign (mark it as EXPIRED). The campaign will still be retrievable.
+   * For a CNP campaign, customers get 400 "This is a CNP campaign registered in your own TCR account. To stop it, deactivate it in TCR and we'll expire it here automatically." Signal House staff can delete it.
    * @async
    * @roles api, admin, developer, billing, user
    * @param {Object} params - The parameters for deleting the campaign
@@ -687,7 +784,8 @@ export class Campaigns {
   }
 
   /**
-   * Appeal a DCA-rejected campaign
+   * Appeal a DCA-rejected campaign.
+   * For a CNP campaign, only Signal House staff can appeal; customers get 400 "This is a CNP campaign. Update it in your TCR account and our team will resubmit it for you." Staff can also resubmit a CNP campaign in TCR_UPSTREAM_FAILED, DCA_DRAFT, DCA_DRAFT_FAILED or DCA_REGISTER_FAILED.
    * @async
    * @roles api, admin, developer, billing, user
    * @param {Object} params - The parameters for appealing the campaign rejection
@@ -703,7 +801,8 @@ export class Campaigns {
   }
 
   /**
-   * Nudge a connectivity partner to prioritize review of a campaign in PENDING_DCA_APPROVAL status
+   * Nudge a connectivity partner to prioritize review of a campaign in PENDING_DCA_APPROVAL status.
+   * A CNP campaign can't be nudged: every role gets 400 "This is a CNP campaign registered in your own TCR account, so it can't be nudged from here."
    * @async
    * @roles api, admin, developer, billing, user
    * @param {Object} params - The parameters for nudging the campaign

@@ -136,7 +136,7 @@ export class SignalHouseSDK {
 		this.compliance = new Compliance(client, multipartClient, this.enableAdmin);
 		// Staff-only brand vetting for branded calling under /vetting; every method sits behind enableAdmin.
 		this.vetting = new Vetting(client, this.enableAdmin);
-		// Migration assistant under /migration, for the Signal House portal.
+		// Migration assistant under /migration, for the Signal House portal and MCP.
 		this.migration = new Migration(client, this.enableAdmin);
 	}
 

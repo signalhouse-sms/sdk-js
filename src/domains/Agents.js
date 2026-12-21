@@ -122,7 +122,7 @@
  * @property {string} inboundText - The contact message the agent was answering.
  * @property {string} draftText - The reply as the agent wrote it.
  * @property {string|null} sentText - The text actually sent; differs from draftText when edited.
- * @property {string} reason - Why it was held: "review_mode", "escalation", "fallback", "guardrail" or "quiet_hours" (an auto-pilot reply written between 9 pm and 9 am in the contact's time zone), or "autopilot" for a confident auto-pilot reply that its channel delivers without a person.
+ * @property {string} reason - Why it was held: "review_mode", "escalation", "fallback", "guardrail", "quiet_hours" (an auto-pilot reply written between 9 pm and 9 am in the contact's time zone) or "reply_hours" (an auto-pilot reply written outside the agent's reply hours), or "autopilot" for a confident auto-pilot reply that its channel delivers without a person.
  * @property {string} status - "pending", "sending", "sent", "rejected" or "failed" (the send path accepted nothing, e.g. the contact opted out).
  * @property {string|null} decidedBy - The user who approved or rejected it.
  * @property {string|null} decidedAt - When it was approved or rejected.
@@ -159,6 +159,7 @@
  * @property {boolean} [allowGreetingInterruption] - Whether a caller may talk over the greeting.
  * @property {string[]} [keyterms] - Words the transcriber is biased toward — names, jargon, unusual spellings.
  * @property {Array<{kind: string, detail?: string|null}>} [allowedCommitments] - SMS channel only: the "a person will..." promises the agent may send on autopilot. Each `kind` is one of "confirm_booking", "call_back", "text_back", "follow_up", "hold_slot" or "send_reminder", listed at most once; `detail` (up to 200 characters) is shown to staff. Any other promise is held for review. Sending a non-empty list on webchat or voice is a 400.
+ * @property {{start: string, end: string, days: string[]}|null} [replyHours] - SMS channel only: when the agent may send by itself on autopilot, in the contact's time zone. `start` and `end` are "HH:MM" (24h) within 09:00 to 21:00, start before end; `days` lists "monday" to "sunday", each at most once. Outside them a reply is held for a person (reason "reply_hours"). They only narrow the 8:45 pm to 9 am quiet hours, which always apply. null = no extra limit. Sending hours on webchat or voice is a 400.
  * @property {Object|null} [backgroundSound] - Ambient audio bed as `{ preset, volume }`; null = silence.
  * @property {AgentWorkflow|null} [workflow] - Conversation workflow graph. Voice channel only — sending one on webchat or sms is a 400. null = no workflow.
  */

@@ -59,7 +59,7 @@ IDEMPOTENT REQUESTS
 --------------------------------------------------------------------------------
   Pass options.idempotencyKey to make a create, update or delete safe to
   retry. The SDK sends it as the Idempotency-Key header. A retry with the same
-  key and the same request replays the first response, marked with the
+  key and the same request replays the stored result, marked with the
   response header Idempotent-Replayed: true, instead of running the request
   again.
 
@@ -421,27 +421,92 @@ CAMPAIGNS  (signalHouse.campaigns)
     value must match. Free text matches campaignId, or campaignId and brandId on the
     staff list (no id/brandId/subgroupId/groupId). field:term searches campaignId or
     brandId. Each term is 3 to 100 characters, at most 5 terms; a shorter term returns 400.
+    CNP campaign (its cnp field is set): brandId is the TCR brand ID and there
+    is no Signal House brand record for it, so the brand's details are in
+    cnp.brand { brandId, displayName, companyName, entityType, website, email,
+    phone }.
+
+  getGroupCNPCampaigns({ groupId, page, limit })
+    List the CNP campaigns Signal House has reviewed for an account, newest
+    share first. A CNP campaign is one a CSP registered in its own TCR account
+    and shared with Signal House; it appears here once our team assigns it to
+    the account. Roles: api, admin, developer, billing, user. Page size
+    defaults to 25, at most 100. Returns { data, total, page, limit,
+    totalPages }; each row is { campaignId, cspId, cspName, sharedAt,
+    tcrStatus, sharingStatus, reviewStatus, reviewedAt, decline, withdrawnAt,
+    withdrawnReason, brand, usecase, description, campaign }. decline is
+    { explanation, rejectionCategories, declinedAt } or null; campaign is
+    { status, electedAt, submissionQueuedAt, lastError, recheckRequestedAt },
+    or null until the campaign is created here.
 
   createCampaign({ campaignData })
     Create a new 10DLC campaign.
 
   updateCampaign({ campaignId, campaignData })
     Update campaign details.
+    CNP campaign (its cnp field is set): only tag can change; any other field
+    returns 400 "This is a CNP campaign registered in your own TCR account.
+    Change it in TCR and we'll pick up the changes automatically. Only the tag
+    can be changed here."
 
   deleteCampaign({ campaignId })
     Delete (soft) a campaign.
+    CNP campaign: customers get 400 "This is a CNP campaign registered in your
+    own TCR account. To stop it, deactivate it in TCR and we'll expire it here
+    automatically." Signal House staff can delete it.
 
   appealDcaRejection({ campaignId, options })
     Appeal a DCA-rejected campaign. The campaign must be in DCA_REJECTED status.
     Sends a POST to /campaign/appealDcaRejection/:campaignId.
     Required body: reason (string, max 2048 chars)
     Returns 202: { Message: "Campaign DCA appeal has been queued for processing" }
+    CNP campaign: Signal House staff only; customers get 400 "This is a CNP
+    campaign. Update it in your TCR account and our team will resubmit it for
+    you." Staff can also resubmit a CNP campaign in TCR_UPSTREAM_FAILED,
+    DCA_DRAFT, DCA_DRAFT_FAILED or DCA_REGISTER_FAILED.
 
   nudgeDcaForCampaign({ campaignId, options })
     Nudge a connectivity partner to prioritize review of a campaign in PENDING_DCA_APPROVAL status.
     Sends a POST to /campaign/nudge/:campaignId.
     No request body required.
     Returns 200: { message: "Nudge successful" }
+    CNP campaign: every role gets 400 "This is a CNP campaign registered in your
+    own TCR account, so it can't be nudged from here."
+
+  admin.getCNPCampaigns({ reviewStatus, tcrStatus, withdrawn, groupId, search,
+                          page, limit })              (enableAdmin, staff only)
+    Staff only. List the CNP campaigns CSPs have shared with Signal House,
+    newest share first, from Signal House's own records. Filters: review status
+    (PENDING_REVIEW, APPROVED or DECLINED), TCR status (ACTIVE or EXPIRED),
+    withdrawn (true or false), account, and a search of up to 100 characters
+    that matches the campaign id, CSP id, CSP name or brand name. Page size
+    defaults to 25, at most 100. Returns { data, total, page, limit,
+    totalPages }; each row is a share record plus suggestedGroup and campaign.
+
+  admin.getCNPCampaign({ campaignId })                (enableAdmin, staff only)
+    Staff only. Read one shared CNP campaign, refreshed from TCR first.
+    Returns { share, campaign, suggestedGroup, refreshedAt, refreshError };
+    when TCR can't be read, the stored share comes back with refreshError set.
+
+  admin.approveCNPCampaign({ campaignId, groupId, subgroupId, confirmAccount })
+                                                      (enableAdmin, staff only)
+    Staff only. Approve a shared CNP campaign into an account and subgroup.
+    The account confirmation must be true: it records that the CSP owns the
+    account. Reserves the account's campaign fee and creates the campaign,
+    which goes to the carriers once its first number is assigned.
+    Returns { share, campaign }.
+
+  admin.declineCNPCampaign({ campaignId, explanation, rejectionCategories,
+                             groupId, subgroupId, confirmAccount })
+                                                      (enableAdmin, staff only)
+    Staff only. Decline a shared CNP campaign in TCR. The explanation (1 to
+    2,048 characters) and rejection categories go to the CSP; categories are
+    one or more of BRAND_INCONSISTENCIES, CALL_TO_ACTION,
+    CAMPAIGN_DESCRIPTION_OR_ATTRIBUTES, DISALLOWED_CONTENT,
+    MANDATORY_MESSAGE_TERMINOLOGY, PRIVACY_POLICY, SAMPLE_MESSAGE,
+    TERMS_AND_CONDITIONS, OTHER. An account (with the account confirmation set
+    to true) and its subgroup can also be recorded. Only a campaign never
+    submitted to the carriers can be declined. Returns { share }.
 
 
 DNC  (signalHouse.dnc.admin — enableAdmin only)

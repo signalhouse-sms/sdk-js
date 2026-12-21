@@ -195,3 +195,45 @@ test("a job error's details, such as the job a connection already made, reach th
 	assert.equal(response.status, 409);
 	assert.deepEqual(response.details, { code: "JOB_ALREADY_CREATED", jobId: "MGJ0000000009" });
 });
+
+test("createConnection sends connectLinkId only when given", async () => {
+	const { client, calls } = captureClient();
+	const migration = new Migration(client);
+	const credentials = { accountSid: ACCOUNT_SID, apiKeySid: API_KEY_SID, apiKeySecret: "secret" };
+
+	await migration.createConnection({ provider: "twilio", credentials, connectLinkId: "MGL0123456789" });
+	assert.deepEqual(calls[0].request.body, { provider: "twilio", credentials, connectLinkId: "MGL0123456789" });
+
+	await migration.createConnection({ provider: "twilio", credentials });
+	assert.equal("connectLinkId" in calls[1].request.body, false);
+
+	// The API refuses a null link id, so a caller passing null gets a plain save
+	await migration.createConnection({ provider: "twilio", credentials, connectLinkId: null });
+	assert.equal("connectLinkId" in calls[2].request.body, false);
+});
+
+test("createConnectLink posts the provider, and needs it", async () => {
+	const { client, calls } = captureClient();
+	const migration = new Migration(client);
+
+	await migration.createConnectLink({ provider: "twilio" });
+	assert.equal(calls[0].path, "/migration/connect-links");
+	assert.equal(calls[0].request.method, "POST");
+	assert.deepEqual(calls[0].request.body, { provider: "twilio" });
+
+	await assert.rejects(migration.createConnectLink({}), /provider/);
+});
+
+test("getConnectLink reads one link, encoding its id, with the staff groupId only when given", async () => {
+	const { client, calls } = captureClient();
+	const migration = new Migration(client);
+
+	await migration.getConnectLink({ linkId: "MGL0123456789" });
+	await migration.getConnectLink({ linkId: "MGL 1/x", groupId: "G0000001" });
+	assert.deepEqual(calls.map(({ path, request }) => [request.method, path]), [
+		["GET", "/migration/connect-links/MGL0123456789"],
+		["GET", "/migration/connect-links/MGL%201%2Fx?groupId=G0000001"],
+	]);
+
+	await assert.rejects(migration.getConnectLink({}), /linkId/);
+});
