@@ -480,14 +480,15 @@ export class Messages {
 	 * @param {string} [params.statusCallbackUrl] - The URL to receive status callbacks
 	 * @param {boolean} [params.enableShortlink=false] - Whether to enable shortlink in the message
 	 * @param {boolean} [params.filterLandlinesAndInactiveNumbers=false] - Whether to filter out landline and inactive numbers before sending
+	 * @param {number} [params.maxQueueSeconds] - Longest time in seconds (60 to 86400) the message may wait in the queue; if still queued after that it is marked FAILED instead of sent. Default: no limit.
 	 * @param {RequestOptions} [params.options] - Additional options for the request
 	 * @returns {Promise<SdkResponse<any>>} - A promise that resolves to the response data from the server
 	 */
-	async sendSMS({ senderPhoneNumber, recipientPhoneNumbers, messageBody, statusCallbackUrl, enableShortlink = false, filterLandlinesAndInactiveNumbers = false, options = {} }) {
+	async sendSMS({ senderPhoneNumber, recipientPhoneNumbers, messageBody, statusCallbackUrl, enableShortlink = false, filterLandlinesAndInactiveNumbers = false, maxQueueSeconds, options = {} }) {
 		this.client._require({ senderPhoneNumber, recipientPhoneNumbers, messageBody });
 		return this.client(`/message/sms`, {
 			method: "POST",
-			body: { senderPhoneNumber, recipientPhoneNumber: recipientPhoneNumbers, messageBody, statusCallbackUrl, enableShortlink, ...(filterLandlinesAndInactiveNumbers && { filterLandlinesAndInactiveNumbers }) },
+			body: { senderPhoneNumber, recipientPhoneNumber: recipientPhoneNumbers, messageBody, statusCallbackUrl, enableShortlink, ...(filterLandlinesAndInactiveNumbers && { filterLandlinesAndInactiveNumbers }), ...(maxQueueSeconds != null && { maxQueueSeconds }) },
 			...options,
 		});
 	}
@@ -570,6 +571,7 @@ export class Messages {
 	 * @param {boolean} [params.enableShortlink=false] - Whether to enable shortlink in the message
 	 * @param {boolean} [params.enableCompression=true] - Whether to enable image compression for the image attachments
 	 * @param {boolean} [params.filterLandlinesAndInactiveNumbers=false] - Whether to filter out landline and inactive numbers before sending
+	 * @param {number} [params.maxQueueSeconds] - Longest time in seconds (60 to 86400) the message may wait in the queue; if still queued after that it is marked FAILED instead of sent. Default: no limit.
 	 * @param {File[]} [params.images] - The images to attach to the MMS message
 	 * @param {RequestOptions} [params.options] - Additional options for the request
 	 * @returns {Promise<SdkResponse<any>>} - A promise that resolves to the response data from the server
@@ -583,6 +585,7 @@ export class Messages {
 		enableShortlink = false,
 		enableCompression = true,
 		filterLandlinesAndInactiveNumbers = false,
+		maxQueueSeconds,
 		images,
 		options = {},
 	}) {
@@ -612,6 +615,7 @@ export class Messages {
 		formData.append("enableShortlink", String(enableShortlink));
 		formData.append("enableCompression", String(enableCompression));
 		if (filterLandlinesAndInactiveNumbers) formData.append("filterLandlinesAndInactiveNumbers", String(filterLandlinesAndInactiveNumbers));
+		if (maxQueueSeconds != null) formData.append("maxQueueSeconds", String(maxQueueSeconds));
 
 		return this.multipartClient(`/message/mms`, { method: "POST", body: formData, ...options });
 	}
@@ -644,6 +648,7 @@ export class Messages {
 	 * @param {boolean} [params.enableShortlink=false] - Whether to enable shortlink in the message
 	 * @param {boolean} [params.enableCompression=true] - Whether to enable image compression for the image attachments
 	 * @param {boolean} [params.filterLandlinesAndInactiveNumbers=false] - Whether to filter out landline and inactive numbers before sending
+	 * @param {number} [params.maxQueueSeconds] - Longest time in seconds (60 to 86400) the message may wait in the queue; if still queued after that it is marked FAILED instead of sent. Default: no limit.
 	 * @param {File[]} [params.images] - The images to attach to the MMS message
 	 * @param {RequestOptions} [params.options] - Additional options for the request
 	 * @returns {Promise<SdkResponse<any>>} - A promise that resolves to the response data from the server
@@ -657,6 +662,7 @@ export class Messages {
 		enableShortlink = false,
 		enableCompression = true,
 		filterLandlinesAndInactiveNumbers = false,
+		maxQueueSeconds,
 		images,
 		options = {},
 	}) {
@@ -686,6 +692,7 @@ export class Messages {
 		formData.append("enableShortlink", String(enableShortlink));
 		formData.append("enableCompression", String(enableCompression));
 		if (filterLandlinesAndInactiveNumbers) formData.append("filterLandlinesAndInactiveNumbers", String(filterLandlinesAndInactiveNumbers));
+		if (maxQueueSeconds != null) formData.append("maxQueueSeconds", String(maxQueueSeconds));
 
 		return this.multipartClient(`/message/groupMessage`, { method: "POST", body: formData, ...options });
 	}

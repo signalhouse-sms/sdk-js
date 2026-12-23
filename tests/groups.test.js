@@ -68,6 +68,18 @@ test("admin.getDashboard requires groupId", async () => {
 	await assert.rejects(() => new Groups(client, true).admin.getDashboard({ startDate: "2026-11-18" }), /groupId/);
 });
 
+test("admin.getMessagingInsights sends the range, the filter lists and the period", async () => {
+	const { client, calls } = captureClient();
+	await new Groups(client, true).admin.getMessagingInsights({ groupId: "G0000412", startDate: "2026-11-18", endDate: "2026-12-17", campaignId: ["C1", "C2"], region: "US", period: "week" });
+	assert.equal(calls[0].path, "/group/messaging-insights?groupId=G0000412&startDate=2026-11-18&endDate=2026-12-17&campaignId=C1&campaignId=C2&region=US&period=week");
+	assert.equal(calls[0].request.method, "GET");
+});
+
+test("admin.getMessagingInsights requires groupId", async () => {
+	const { client } = captureClient();
+	await assert.rejects(() => new Groups(client, true).admin.getMessagingInsights({ period: "day" }), /groupId/);
+});
+
 test("admin.getLaunch reads one group's launch steps", async () => {
 	const { client, calls } = captureClient();
 	await new Groups(client, true).admin.getLaunch({ groupId: "G0000412" });

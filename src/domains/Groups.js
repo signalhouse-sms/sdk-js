@@ -56,6 +56,33 @@ export class Groups {
 				},
 
 				/**
+				 * Get a group's staff Messaging Insights for a date range: the rates line and segment split, channels, failure
+				 * reasons, campaigns and numbers over the 5% opt-out line, growth by period, compliance, reply sentiment,
+				 * delivery by carrier and the ten busiest numbers. Only the most specific id filter applies (phoneNumber, then
+				 * campaignId, brandId, subgroupId); channel and region narrow every figure.
+				 * @async
+				 * @roles signalhouse
+				 * @param {Object} params - The filters.
+				 * @param {string} params.groupId - The group.
+				 * @param {string} [params.startDate] - First day, "YYYY-MM-DD" UTC; send with endDate. Default: the last 30 days.
+				 * @param {string} [params.endDate] - Last day, "YYYY-MM-DD" UTC; at most 366 days after startDate, both included.
+				 * @param {string|string[]} [params.subgroupId] - Only these subgroups.
+				 * @param {string|string[]} [params.brandId] - Only these brands.
+				 * @param {string|string[]} [params.campaignId] - Only these campaigns.
+				 * @param {string|string[]} [params.phoneNumber] - Only these numbers.
+				 * @param {string|string[]} [params.channel] - Only these channels: "tenDLC", "tollFree", "shortCode", "virtualLongCode".
+				 * @param {string|string[]} [params.region] - Only these regions: "US", "CA", "GB".
+				 * @param {string} [params.period] - Growth and sentiment-trend buckets: "day", "week" or "month". Default: day up to 27 days, else week.
+				 * @param {RequestOptions} [params.options] - Additional options for the request.
+				 * @returns {Promise<SdkResponse<any>>} - `{ range, filters, totals, segments, channels, errors, optOut, growth, compliance, sentiment, carriers, numbers }`.
+				 */
+				getMessagingInsights: async ({ groupId, startDate, endDate, subgroupId, brandId, campaignId, phoneNumber, channel, region, period, options = {} }) => {
+					this.client._require({ groupId });
+					const queryString = this.client._getQueryString({ groupId, startDate, endDate, subgroupId, brandId, campaignId, phoneNumber, channel, region, period });
+					return this.client(`/group/messaging-insights${queryString}`, { method: "GET", ...options });
+				},
+
+				/**
 				 * Get when a group registered and first reached each launch step: number purchased, brand verified, campaign
 				 * created, campaign approved and first message sent. A step is null until it happens.
 				 * @async

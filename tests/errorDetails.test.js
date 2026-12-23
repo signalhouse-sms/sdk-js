@@ -6,12 +6,13 @@ import { SignalHouseSDK } from "../src/SignalHouseSDK.js";
  * Runs one request through the SDK's real response interceptor with a stubbed axios adapter.
  * @param {number} status - HTTP status to return.
  * @param {*} body - Response body to return.
+ * @param {Object} [headers] - Response headers to return.
  * @returns {Promise<Object>} - The SDK response envelope.
  */
-async function request(status, body) {
+async function request(status, body, headers = {}) {
 	const sdk = new SignalHouseSDK({ apiKey: "test", baseUrl: "https://example.invalid" });
 	const adapter = async (config) => {
-		const response = { data: body, status, statusText: "", headers: {}, config, request: {} };
+		const response = { data: body, status, statusText: "", headers, config, request: {} };
 		if (status >= 200 && status < 300) return response;
 		const err = new Error(`Request failed with status code ${status}`);
 		err.config = config;
@@ -56,4 +57,19 @@ test("binary download error body surfaces details", async () => {
 	assert.equal((await request(403, ab)).details.code, "SESSION_REVOKED");
 	assert.equal((await request(403, new Blob([json]))).details.code, "SESSION_REVOKED");
 	assert.equal("details" in (await request(500, Buffer.from("not json"))), false);
+});
+
+test("a refused connector token surfaces its WWW-Authenticate challenge, however the header is cased", async () => {
+	const challenge = 'Bearer error="invalid_token", error_description="The access token is no longer valid"';
+	for (const name of ["www-authenticate", "WWW-Authenticate"]) {
+		const res = await request(401, { error: "This access token is no longer valid." }, { [name]: challenge });
+		assert.equal(res.status, 401);
+		assert.equal(res.wwwAuthenticate, challenge);
+	}
+});
+
+test("error without a WWW-Authenticate header leaves wwwAuthenticate absent", async () => {
+	const res = await request(401, { error: "Nope" });
+	assert.equal("wwwAuthenticate" in res, false);
+	assert.equal("wwwAuthenticate" in (await request(500, { error: "x" }, { "content-type": "application/json" })), false);
 });

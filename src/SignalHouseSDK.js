@@ -21,9 +21,10 @@ const REQUEST_TIMEOUT_MS = 30000;
 /**
  * The envelope every domain method resolves to. Non-2xx responses never reject; check `success` first.
  * An error envelope carries `details` when the API error body has one, for example `details.code` and
- * `details.retryAfterSeconds` on a connector cap response.
+ * `details.retryAfterSeconds` on a connector cap response. It carries `wwwAuthenticate`, the response's
+ * `WWW-Authenticate` challenge, when the server sent one, for example on a refused connector token.
  * @template T
- * @typedef {{ success: true, data: T, status: number } | { success: false, error: string|Object, status: number|null, details?: Object|Array }} SdkResponse
+ * @typedef {{ success: true, data: T, status: number } | { success: false, error: string|Object, status: number|null, details?: Object|Array, wwwAuthenticate?: string }} SdkResponse
  */
 
 /**
@@ -191,6 +192,9 @@ export class SignalHouseSDK {
 				};
 				const body = await parseBinaryErrorBody(data);
 				if (body && typeof body === "object" && "details" in body) result.details = body.details;
+				// Axios hands over case-insensitive headers, so one lookup covers every casing.
+				const challenge = error.response.headers?.get?.("www-authenticate");
+				if (challenge) result.wwwAuthenticate = String(challenge);
 				return result;
 			},
 		);
