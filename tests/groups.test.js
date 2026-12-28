@@ -87,3 +87,37 @@ test("admin.getLaunch reads one group's launch steps", async () => {
 	assert.equal(calls[0].request.method, "GET");
 	await assert.rejects(() => new Groups(client, true).admin.getLaunch({}), /groupId/);
 });
+
+test("admin note methods call their routes", async () => {
+	const { client, calls } = captureClient();
+	const { admin } = new Groups(client, true);
+	const note = { kind: "general", title: "Plan", body: "## Plan" };
+	const uploads = [{ uploadId: "u.pdf", fileName: "a.pdf" }];
+	await admin.getNotes({ groupId: "G0000412", kind: "pricing", page: 2 });
+	await admin.getNote({ noteId: "note_1" });
+	await admin.createNote({ groupId: "G0000412", ...note, uploads });
+	await admin.updateNote({ noteId: "note_1", version: 3, ...note, keepFileIds: ["nf_1"], uploads });
+	await admin.deleteNote({ noteId: "note_1" });
+	await admin.getNoteHistory({ noteId: "note_1" });
+	await admin.createNoteUpload({ groupId: "G0000412", fileName: "a.pdf", size: 10 });
+	await admin.getNoteFile({ noteId: "note_1", fileId: "nf_1" });
+	assert.deepEqual(calls.map(({ path, request }) => `${request.method} ${path}`), [
+		"GET /group/notes?groupId=G0000412&kind=pricing&page=2",
+		"GET /group/notes/note_1",
+		"POST /group/notes",
+		"PUT /group/notes/note_1",
+		"DELETE /group/notes/note_1",
+		"GET /group/notes/history?noteId=note_1",
+		"POST /group/notes/uploads",
+		"GET /group/notes/note_1/files/nf_1",
+	]);
+	assert.deepEqual(calls[2].request.body, { groupId: "G0000412", ...note, uploads });
+	assert.deepEqual(calls[3].request.body, { version: 3, ...note, keepFileIds: ["nf_1"], uploads });
+});
+
+test("admin note writes require their fields", async () => {
+	const { admin } = new Groups(captureClient().client, true);
+	await assert.rejects(() => admin.createNote({ groupId: "G0000412", kind: "general" }), /body/);
+	await assert.rejects(() => admin.updateNote({ noteId: "note_1", kind: "general", body: "x" }), /version/);
+	await assert.rejects(() => admin.updateNote({ noteId: "note_1", version: 1, kind: "general", body: "x" }), /keepFileIds/);
+});

@@ -381,6 +381,32 @@ test("setTollFreeProvider puts the provider on the group's onboarding record and
 	assert.equal(calls.length, 1);
 });
 
+test("setDefaultDca puts the carrier connection on the group's onboarding record and requires both arguments", async () => {
+	const { client, calls } = captureClient();
+	const domain = new Onboarding(client, true);
+	await domain.admin.setDefaultDca({ groupId: "G 1", defaultDca: "sinch", options: { token: "session" } });
+	assert.equal(calls[0].path, "/group/onboarding/G%201/default-dca");
+	assert.equal(calls[0].request.method, "PUT");
+	assert.deepEqual(calls[0].request.body, { defaultDca: "sinch" });
+	assert.equal(calls[0].request.token, "session");
+	await assert.rejects(domain.admin.setDefaultDca({ groupId: "G 1" }), /defaultDca/);
+	await assert.rejects(domain.admin.setDefaultDca({ defaultDca: "sinch" }), /groupId/);
+	assert.equal(calls.length, 1);
+});
+
+test("setAccountTeam puts the assignments as given, null included, and requires both arguments", async () => {
+	const { client, calls } = captureClient();
+	const domain = new Onboarding(client, true);
+	await domain.admin.setAccountTeam({ groupId: "G 1", accountTeam: { crmUserId: null }, options: { token: "session" } });
+	assert.equal(calls[0].path, "/group/onboarding/G%201/account-team");
+	assert.equal(calls[0].request.method, "PUT");
+	assert.deepEqual(calls[0].request.body, { crmUserId: null });
+	assert.equal(calls[0].request.token, "session");
+	await assert.rejects(domain.admin.setAccountTeam({ groupId: "G 1" }), /accountTeam/);
+	await assert.rejects(domain.admin.setAccountTeam({ accountTeam: {} }), /groupId/);
+	assert.equal(calls.length, 1);
+});
+
 test("getTollFreeRequirements gets the group's toll-free requirements and requires groupId", async () => {
 	const { client, calls } = captureClient();
 	const domain = new Brands(client);

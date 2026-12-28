@@ -59,6 +59,43 @@ export class Onboarding {
 				},
 
 				/**
+				 * Set the carrier connection (`infobip` or `sinch`) for a group's new numbers and campaigns. Staff-only. Existing
+				 * numbers and campaigns stay where they are.
+				 * @async
+				 * @roles signalhouse
+				 * @param {Object} params
+				 * @param {string} params.groupId - The group ID whose default carrier connection to set
+				 * @param {string} params.defaultDca - The carrier connection for the group's new numbers and campaigns ("infobip" or "sinch")
+				 * @param {RequestOptions} [params.options] - Additional options for the request
+				 * @throws {Error} Throws an error if the groupId or defaultDca parameter is missing
+				 * @returns {Promise<SdkResponse<any>>} - The updated onboarding record
+				 */
+				setDefaultDca: async ({ groupId, defaultDca, options = {} }) => {
+					this.client._require({ groupId, defaultDca });
+					const safeGroupId = encodeURIComponent(groupId);
+					return this.client(`/group/onboarding/${safeGroupId}/default-dca`, { method: "PUT", body: { defaultDca }, ...options });
+				},
+
+				/**
+				 * Set or clear a group's account owner and customer success manager. Staff-only. A field left out keeps its value.
+				 * @async
+				 * @roles signalhouse
+				 * @param {Object} params
+				 * @param {string} params.groupId - The group ID whose account team to set
+				 * @param {Object} params.accountTeam - The assignments to change; send at least one
+				 * @param {string|null} [params.accountTeam.accountOwnerUserId] - The account owner, an active staff user; null clears it
+				 * @param {string|null} [params.accountTeam.crmUserId] - The customer success manager, an active staff user; null clears it
+				 * @param {RequestOptions} [params.options] - Additional options for the request
+				 * @throws {Error} Throws an error if the groupId or accountTeam parameter is missing
+				 * @returns {Promise<SdkResponse<any>>} - The updated onboarding record
+				 */
+				setAccountTeam: async ({ groupId, accountTeam, options = {} }) => {
+					this.client._require({ groupId, accountTeam });
+					const safeGroupId = encodeURIComponent(groupId);
+					return this.client(`/group/onboarding/${safeGroupId}/account-team`, { method: "PUT", body: accountTeam, ...options });
+				},
+
+				/**
 				 * Add an internal comment/note to a group's admin Pricing editor. Staff-only.
 				 * @async
 				 * @roles signalhouse_admin, signalhouse_user

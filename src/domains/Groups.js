@@ -83,6 +83,144 @@ export class Groups {
 				},
 
 				/**
+				 * List staff notes about a group, newest first.
+				 * @async
+				 * @roles signalhouse
+				 * @param {Object} params - The parameters.
+				 * @param {string} params.groupId - The group.
+				 * @param {string} [params.kind] - Only this kind: "general", "onboarding", "kyc", "compliance", "check_in", "pricing" or "credit".
+				 * @param {number} [params.page] - The page, from 1.
+				 * @param {number} [params.limit] - Notes per page, 25 by default and at most 100.
+				 * @param {RequestOptions} [params.options] - Additional options for the request.
+				 * @throws {Error} - When groupId is missing.
+				 * @returns {Promise<SdkResponse<any>>} - `{ notes, total, counts }`; `counts` holds how many notes there are of each kind.
+				 */
+				getNotes: async ({ groupId, kind, page, limit, options = {} }) => {
+					this.client._require({ groupId });
+					return this.client(`/group/notes${this.client._getQueryString({ groupId, kind, page, limit })}`, { method: "GET", ...options });
+				},
+
+				/**
+				 * Get one staff note.
+				 * @async
+				 * @roles signalhouse
+				 * @param {Object} params - The parameters.
+				 * @param {string} params.noteId - The note.
+				 * @param {RequestOptions} [params.options] - Additional options for the request.
+				 * @throws {Error} - When noteId is missing.
+				 * @returns {Promise<SdkResponse<any>>} - The note.
+				 */
+				getNote: async ({ noteId, options = {} }) => {
+					this.client._require({ noteId });
+					return this.client(`/group/notes/${encodeURIComponent(noteId)}`, { method: "GET", ...options });
+				},
+
+				/**
+				 * Write a staff note about a group.
+				 * @async
+				 * @roles signalhouse_admin, signalhouse_user
+				 * @param {Object} params - The parameters.
+				 * @param {string} params.groupId - The group.
+				 * @param {string} params.kind - "general", "onboarding", "kyc", "compliance", "check_in", "pricing" or "credit".
+				 * @param {string|null} [params.title] - A title, at most 200 characters.
+				 * @param {string} params.body - Markdown, at most 50,000 characters.
+				 * @param {Array<{uploadId: string, fileName: string}>} [params.uploads] - Files uploaded with a createNoteUpload form.
+				 * @param {RequestOptions} [params.options] - Additional options for the request.
+				 * @throws {Error} - When groupId, kind or body is missing.
+				 * @returns {Promise<SdkResponse<any>>} - The note.
+				 */
+				createNote: async ({ groupId, kind, title, body, uploads, options = {} }) => {
+					this.client._require({ groupId, kind, body });
+					return this.client("/group/notes", { method: "POST", body: { groupId, kind, title, body, uploads }, ...options });
+				},
+
+				/**
+				 * Save a staff note's next version. Answers 409 when someone else saved the note after `version`.
+				 * @async
+				 * @roles signalhouse_admin, signalhouse_user
+				 * @param {Object} params - The parameters.
+				 * @param {string} params.noteId - The note.
+				 * @param {number} params.version - The version being edited.
+				 * @param {string} params.kind - "general", "onboarding", "kyc", "compliance", "check_in", "pricing" or "credit".
+				 * @param {string|null} [params.title] - The title; null for none.
+				 * @param {string} params.body - Markdown, at most 50,000 characters.
+				 * @param {string[]} params.keepFileIds - The note's files to keep; the others are removed.
+				 * @param {Array<{uploadId: string, fileName: string}>} [params.uploads] - Files uploaded with a createNoteUpload form.
+				 * @param {RequestOptions} [params.options] - Additional options for the request.
+				 * @throws {Error} - When noteId, version, kind, body or keepFileIds is missing.
+				 * @returns {Promise<SdkResponse<any>>} - The note.
+				 */
+				updateNote: async ({ noteId, version, kind, title = null, body, keepFileIds, uploads, options = {} }) => {
+					this.client._require({ noteId, version, kind, body, keepFileIds });
+					return this.client(`/group/notes/${encodeURIComponent(noteId)}`, { method: "PUT", body: { version, kind, title, body, keepFileIds, uploads }, ...options });
+				},
+
+				/**
+				 * Delete a staff note. Only its author or a Signal House admin may; its history stays.
+				 * @async
+				 * @roles signalhouse_admin, signalhouse_user
+				 * @param {Object} params - The parameters.
+				 * @param {string} params.noteId - The note.
+				 * @param {RequestOptions} [params.options] - Additional options for the request.
+				 * @throws {Error} - When noteId is missing.
+				 * @returns {Promise<SdkResponse<any>>} - `{ noteId, deleted }`.
+				 */
+				deleteNote: async ({ noteId, options = {} }) => {
+					this.client._require({ noteId });
+					return this.client(`/group/notes/${encodeURIComponent(noteId)}`, { method: "DELETE", ...options });
+				},
+
+				/**
+				 * Get every version of a staff note, or every note change in a group, newest first. Send noteId or groupId, not both.
+				 * @async
+				 * @roles signalhouse
+				 * @param {Object} params - The parameters.
+				 * @param {string} [params.noteId] - The note; a deleted one still has its history.
+				 * @param {string} [params.groupId] - The group.
+				 * @param {number} [params.page] - The page, from 1.
+				 * @param {number} [params.limit] - Versions per page, 25 by default and at most 100.
+				 * @param {RequestOptions} [params.options] - Additional options for the request.
+				 * @returns {Promise<SdkResponse<any>>} - `{ revisions, total }`.
+				 */
+				getNoteHistory: async ({ noteId, groupId, page, limit, options = {} }) => {
+					return this.client(`/group/notes/history${this.client._getQueryString({ noteId, groupId, page, limit })}`, { method: "GET", ...options });
+				},
+
+				/**
+				 * Get a signed form to upload one note file with: post every field, then the file in a field named `file`. Send the
+				 * `uploadId` with createNote or updateNote to attach it. An upload no note claims is deleted after a day.
+				 * @async
+				 * @roles signalhouse_admin, signalhouse_user
+				 * @param {Object} params - The parameters.
+				 * @param {string} params.groupId - The group.
+				 * @param {string} params.fileName - The name, ending in pdf, png, jpg, jpeg, xlsx, docx, csv or txt.
+				 * @param {number} params.size - Bytes, at most 25 MB.
+				 * @param {RequestOptions} [params.options] - Additional options for the request.
+				 * @throws {Error} - When groupId, fileName or size is missing.
+				 * @returns {Promise<SdkResponse<any>>} - `{ uploadId, upload: { url, fields } }`.
+				 */
+				createNoteUpload: async ({ groupId, fileName, size, options = {} }) => {
+					this.client._require({ groupId, fileName, size });
+					return this.client("/group/notes/uploads", { method: "POST", body: { groupId, fileName, size }, ...options });
+				},
+
+				/**
+				 * Get a link that downloads a note's file for five minutes.
+				 * @async
+				 * @roles signalhouse
+				 * @param {Object} params - The parameters.
+				 * @param {string} params.noteId - The note.
+				 * @param {string} params.fileId - The file.
+				 * @param {RequestOptions} [params.options] - Additional options for the request.
+				 * @throws {Error} - When noteId or fileId is missing.
+				 * @returns {Promise<SdkResponse<any>>} - `{ url, expiresAt }`.
+				 */
+				getNoteFile: async ({ noteId, fileId, options = {} }) => {
+					this.client._require({ noteId, fileId });
+					return this.client(`/group/notes/${encodeURIComponent(noteId)}/files/${encodeURIComponent(fileId)}`, { method: "GET", ...options });
+				},
+
+				/**
 				 * Get when a group registered and first reached each launch step: number purchased, brand verified, campaign
 				 * created, campaign approved and first message sent. A step is null until it happens.
 				 * @async
@@ -256,7 +394,7 @@ export class Groups {
 	 * @roles api, admin, developer, billing
 	 * @param {Object} params - The parameters for updating a group
 	 * @param {string} params.id - The ID of the group to update
-	 * @param {Object} params.groupData - The data for the group, including required fields such as groupName. A group admin can set requireTwoFactor (boolean) to require 2FA for every member.
+	 * @param {Object} params.groupData - The data for the group, including required fields such as groupName. A group admin can set requireTwoFactor (boolean) to require 2FA for every member. Signal House staff can set enableAutoStartStopHelpResponse (boolean): false stops the group's automatic STOP, START and HELP replies, and is refused unless the group has a signed Opt-Out Handling Attestation.
 	 *   Optional CNP fields: cspId (string|null), defaultCnpSubgroupId (string|null)
 	 * @param {RequestOptions} [params.options] - Additional options for the request
 	 * @throws {Error} Throws an error if the id or groupData parameter is missing
