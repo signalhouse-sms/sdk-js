@@ -97,7 +97,7 @@ export class Migration {
 	}
 
 	/**
-	 * Make a one-time link, good for 15 minutes, that opens the Signal House portal's import wizard on Connect for one
+	 * Make a one-time link, good for 15 minutes, that opens a Signal House portal page of its own for connecting one
 	 * provider. Hand it to the customer: they sign in as usual and enter the provider key on that page, never in a chat.
 	 * Saving the connection there completes the link, and getConnectLink then gives the connection id. The link signs
 	 * nobody in, and only the account that made it can use or read it. Meant for the Signal House portal and MCP, and
@@ -115,7 +115,8 @@ export class Migration {
 	}
 
 	/**
-	 * Get one connect link, to learn whether the customer has saved the connection yet and which connection it is.
+	 * Get one connect link, to learn whether the customer has saved the connection yet, which connection it is, and
+	 * which AI tool asked for the link.
 	 * Meant for the Signal House portal and MCP, and may change.
 	 * @async
 	 * @roles admin, api, developer, user, billing, signalhouse_admin, signalhouse_user, signalhouse_api
@@ -123,7 +124,7 @@ export class Migration {
 	 * @param {string} params.linkId - The link (MGL…)
 	 * @param {string} [params.groupId] - The group to read. Only staff pass it, and they must.
 	 * @param {RequestOptions} [params.options] - Additional options for the request
-	 * @returns {Promise<SdkResponse<any>>} A promise that resolves to `{ connectLink: { linkId, provider, status, connectionId, expiresAt, createdAt, completedAt } }`; `status` is PENDING until a connection is saved through the link, then COMPLETED with its `connectionId`; 404 CONNECT_LINK_NOT_FOUND when it is missing, expired or another account's
+	 * @returns {Promise<SdkResponse<any>>} A promise that resolves to `{ connectLink: { linkId, provider, status, connectionId, expiresAt, createdAt, completedAt, requestedBy } }`; `status` is PENDING until a connection is saved through the link, then COMPLETED with its `connectionId`; `requestedBy` is the tool as `{ name, host, verified }`, or null when it can't be named, as for a link made with an API key: `name` is the name the tool gave itself, `host` its web host, or null unless every redirect it registered is https on that one host, and `verified` whether Signal House vouches for it; 404 CONNECT_LINK_NOT_FOUND when it is missing, expired or another account's
 	 */
 	async getConnectLink({ linkId, groupId, options = {} }) {
 		this.client._require({ linkId });
@@ -176,7 +177,7 @@ export class Migration {
 	 * @param {Array<{sourceId: string, fields?: Object, phoneNumbers?: string[]}>} [params.plan.campaigns] - The provider's campaigns (a Twilio campaign's Messaging Service SID), with fields and the Signal House numbers to attach now
 	 * @param {string[]} [params.plan.portNumbers] - The provider's numbers to port, e.g. "+15125550100"
 	 * @param {RequestOptions} [params.options] - Additional options for the request
-	 * @returns {Promise<SdkResponse<any>>} A promise that resolves to `{ preview: { valid, brands, campaigns, ports, errors, warnings, fees: { rows, dueNow, total }, wallet: { canCoverDueNow } } }`; each issue is `{ itemType, sourceId, field, code, reason }`
+	 * @returns {Promise<SdkResponse<any>>} A promise that resolves to `{ preview: { valid, brands, campaigns, ports, errors, warnings, fees: { rows, dueNow, total }, wallet: { canCoverDueNow } } }`; each issue is `{ itemType, sourceId, field, code, reason }`; `warnings` never make a plan invalid, and a brand whose EIN your group already registered gets one with the code BRAND_EIN_REGISTERED. A plan with a campaign gets one with the `itemType` ACCOUNT and the code ACCOUNT_UNVERIFIED while your account isn't verified, so its campaigns can't be registered yet, or ACCOUNT_VERIFICATION_PENDING while its verification isn't finished
 	 */
 	async previewImport({ connectionId, plan, options = {} }) {
 		this.client._require({ connectionId, plan });
@@ -230,8 +231,12 @@ export class Migration {
 	 * true until every brand and campaign has settled and every requested number has ported, `registering` until every
 	 * brand and campaign has settled, and `numbersAtProvider` until every number of an open port item has ported. Each item's `error` is `{ code, message, fields, at }`, where
 	 * `fields` names the campaign fields a retry can correct; a skipped item's is null. Brand items carry `brand`,
-	 * campaign items `campaign`, `waitingFor` (NUMBERS, BRAND or FUNDS) and, while a retry is offered, `campaignData`,
-	 * the campaign fields Signal House holds for it. Port items carry `readyToPort`, `notReadyReason`, `coverage`
+	 * campaign items `campaign`, `waitingFor` (NUMBERS, BRAND, FUNDS or VERIFICATION) and, while a retry is offered,
+	 * `campaignData`, the campaign fields Signal House holds for it. `campaign.blockedByVerification` is true when the
+	 * campaign was stopped on its way to the carriers because your account wasn't verified; `waitingFor` is VERIFICATION
+	 * until the account can register campaigns, and then the campaign has to be appealed, because nothing sends it
+	 * again. They also carry `submitFee`: what submitting the campaign will cost in
+	 * microdollars, or null once it can't be submitted or when the fee can't be read. Port items carry `readyToPort`, `notReadyReason`, `coverage`
 	 * (`{ notRequested, requested, onHold, ported }`, each a list of the item's numbers), `portRequests` (each
 	 * `{ id, status, onHoldReason, createdAt }`), `numbersArrived` and `prefill`, the fields a port request is opened
 	 * with, which include the business name and owner's address of the numbers' brand when there is one. For the Signal

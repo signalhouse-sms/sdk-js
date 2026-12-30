@@ -34,6 +34,44 @@ export class Billing {
 				},
 
 				/**
+				 * Get a group's free SMS and MMS segments: totals per type, and each addition by staff, newest first
+				 * @async
+				 * @roles signalhouse_admin, signalhouse_api, signalhouse_user
+				 * @param {Object} params
+				 * @param {string} params.groupId - The group ID
+				 * @param {RequestOptions} [params.options] - Additional options for the request
+				 * @returns {Promise<SdkResponse<{sms: {added: number, used: number, remaining: number}, mms: {added: number, used: number, remaining: number}, grants: Array<{id: string, messageType: "SMS"|"MMS", segments: number, reason: string|null, note: string|null, addedBy: {id: string, name: string|null}, createdAt: string}>}>>}
+				 */
+				getFreeSegments: async ({ groupId, options = {} }) => {
+					this.client._require({ groupId });
+					const safeGroupId = encodeURIComponent(groupId);
+					return this.client(`/billing/wallet/free-segments/${safeGroupId}`, { method: "GET", ...options });
+				},
+
+				/**
+				 * Add free SMS or MMS segments to a group. Its sends use them after the plan's segments and before the wallet; carrier fees still apply
+				 * @async
+				 * @roles signalhouse_admin, signalhouse_api, signalhouse_user
+				 * @param {Object} params
+				 * @param {string} params.groupId - The group ID
+				 * @param {"SMS"|"MMS"} params.messageType - Which sends the segments cover
+				 * @param {number} params.segments - Whole number of segments, 1 to 10,000,000
+				 * @param {"Goodwill"|"Service issue"|"Promotion"|"Onboarding"|"Plan change"|"Other"} params.reason - Why; staff-only
+				 * @param {string} [params.note] - Up to 500 characters, required when the reason is "Other". The customer can see it
+				 * @param {RequestOptions} [params.options] - Additional options for the request
+				 * @returns {Promise<SdkResponse<any>>} The updated wallet
+				 */
+				addFreeSegments: async ({ groupId, messageType, segments, reason, note, options = {} }) => {
+					this.client._require({ groupId, messageType, segments, reason });
+					const safeGroupId = encodeURIComponent(groupId);
+					return this.client(`/billing/wallet/free-segments/${safeGroupId}`, {
+						method: "POST",
+						body: { messageType, segments, reason, note },
+						...options,
+					});
+				},
+
+				/**
 				 * Update fee schedule pricing for a customer group
 				 * @async
 				 * @roles signalhouse_admin, signalhouse_api, signalhouse_user
@@ -128,8 +166,8 @@ export class Billing {
 	 * @param {boolean} [params.autoRechargeEnabled] - Whether auto-recharge is enabled for the wallet
 	 * @param {number} [params.autoRechargeThreshold] - The threshold amount for auto-recharge to trigger
 	 * @param {number} [params.autoRechargeToAmount] - The amount to recharge to when auto-recharge is triggered
-	 * @param {string} [params.primaryPaymentMethodId] - The ID of the primary payment method to use for auto-recharge
-	 * @param {string} [params.secondaryPaymentMethodId] - The ID of the secondary payment method to use for auto-recharge if the primary method fails
+	 * @param {string} [params.primaryPaymentMethodId] - The ID of the primary payment method to use for auto-recharge; must already be attached to the group's billing customer (see `addPaymentMethod`), otherwise 400
+	 * @param {string} [params.secondaryPaymentMethodId] - The ID of the secondary payment method to use for auto-recharge if the primary method fails; must already be attached to the group's billing customer (see `addPaymentMethod`), otherwise 400
 	 * @param {RequestOptions} [params.options] - Additional options for the request
 	 * @throws {Error} Throws an error if the groupId parameter is missing
 	 * @returns {Promise<SdkResponse<any>>} The response from the server
@@ -167,7 +205,7 @@ export class Billing {
 	 * @param {Object} params - The parameters for adding funds
 	 * @param {string} params.groupId - The ID of the group to add funds to
 	 * @param {number} params.amount - The amount to add to the group's wallet in microdollars (e.g., $10 would be 10000000)
-	 * @param {string} [params.paymentMethodId] - The ID of the payment method to use for adding funds
+	 * @param {string} [params.paymentMethodId] - The ID of the payment method to use for adding funds; must already be attached to the group's billing customer (see `addPaymentMethod`), otherwise 400
 	 * @param {RequestOptions} [params.options] - Additional options for the request
 	 * @throws {Error} Throws an error if the groupId or amount parameters are missing
 	 * @returns {Promise<SdkResponse<any>>} The response from the server

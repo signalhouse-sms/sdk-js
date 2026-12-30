@@ -373,7 +373,8 @@ export class Numbers {
   }
 
   /**
-   * Submit a port-in request for one or more phone numbers from another provider
+   * Submit a port-in request for one or more phone numbers from another provider. Answers 400 if `subGroupId` is sent and
+   * is not a subgroup of the request's `groupId`.
    * @async
    * @roles api, admin, developer, billing, user
    * @param {Object} params - The parameters for the port-in request

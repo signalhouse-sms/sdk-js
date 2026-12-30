@@ -260,7 +260,37 @@
  */
 
 /**
- * AI Insights reads under /insights: reports, what replies were about, and the AI read of one message. Rates are
+ * One thing that needs attention on a group's calls.
+ * @typedef {Object} VoiceInsightAlert
+ * @property {string} id - Stable id of the alert within a response.
+ * @property {("answerRateDrop"|"shortCallsUp"|"carrierFailures"|"abandonmentUp"|"sentimentDown")} signal - What was found.
+ * @property {("number"|"carrier"|"account")} unit - What `key` names.
+ * @property {string} key - The phone number or carrier; for account, the direction (outbound or inbound) or AI_VOICE.
+ * @property {string} title - One-line title.
+ * @property {string} change - The figures behind it.
+ * @property {string} suggestion - What it usually means and what to check.
+ * @property {number} value - The figure now: a percentage, or for sentimentDown a score from -100 to 100.
+ * @property {number} baseline - What it is compared with: the period before, or for carrierFailures the other carriers.
+ * @property {number} severity - How many times over its threshold it is (1 = just at it).
+ */
+
+/**
+ * What needs attention on a group's calls in a period.
+ * @typedef {Object} VoiceInsights
+ * @property {("ready"|"collecting"|"disabled")} status - collecting under minCalls calls, disabled when voice insights are off for the group.
+ * @property {string} groupId - The group.
+ * @property {{start: string, end: string, prior: {start: string, end: string}}} range - The period read and the period it is compared with.
+ * @property {string} generatedAt - When the calls were read.
+ * @property {number|null} totalCalls - Calls in the period; null when disabled.
+ * @property {number} minCalls - The fewest calls a period needs.
+ * @property {boolean} compared - Whether the period before could be read. When false, only checks that need no comparison ran.
+ * @property {string|null} summary - A short AI summary of the alerts, or null when there are none or it could not be written.
+ * @property {VoiceInsightAlert[]} alerts - What needs attention, worst first.
+ */
+
+/**
+ * AI Insights reads under /insights: reports, what replies were about, the AI read of one message, and what needs
+ * attention on calls. Rates are
  * percentages, unrounded; responseRate is replies per 100 sends, so it goes above 100 when replies outnumber sends.
  * The routes return 404 until AI Insights is enabled on the API.
  */
@@ -345,5 +375,30 @@ export class Insights {
 		this.client._require({ id });
 		const queryString = this.client._getQueryString({ groupId, id });
 		return this.client(`/insights/message${queryString}`, { method: "GET", ...options });
+	}
+
+	/**
+	 * Get what needs attention on a group's calls in a period, against the period before it: alerts, worst first, and a
+	 * short AI summary of them. status is ready, collecting while the period has fewer than minCalls calls, and disabled
+	 * when voice insights are off for the group.
+	 * @async
+	 * @roles api, admin, developer, billing, user
+	 * @param {Object} params - The parameters for the voice insights
+	 * @param {string} [params.groupId] - The Group ID
+	 * @param {string} [params.startDate] - Start of the period (ISO-8601 date or timestamp). Required by the API. A timestamp is used as sent; a date names its whole UTC day.
+	 * @param {string} [params.endDate] - End of the period, inclusive (ISO-8601 date or timestamp). Required by the API.
+	 * @param {string} [params.previousStartDate] - Start of the period to compare with. Send it with previousEndDate, or neither. Omitted: the same length of time just before startDate.
+	 * @param {string} [params.previousEndDate] - End of the period to compare with, inclusive; before startDate.
+	 * @param {("INBOUND"|"OUTBOUND")} [params.direction] - Only calls in one direction. Omitted: both.
+	 * @param {string} [params.callSource] - Filter by call source, a comma-separated list, as on voice.analytics.get.
+	 * @param {string} [params.subgroupId] - Filter by subgroup.
+	 * @param {string} [params.number] - Filter by phone number: matches part of either side of the call.
+	 * @param {string} [params.carrier] - Filter by carrier.
+	 * @param {RequestOptions} [params.options] - Additional options for the request
+	 * @returns {Promise<SdkResponse<VoiceInsights>>} - The voice insights.
+	 */
+	async getVoiceInsights({ groupId, startDate, endDate, previousStartDate, previousEndDate, direction, callSource, subgroupId, number, carrier, options = {} }) {
+		const queryString = this.client._getQueryString({ groupId, startDate, endDate, previousStartDate, previousEndDate, direction, callSource, subgroupId, number, carrier });
+		return this.client(`/insights/voice${queryString}`, { method: "GET", ...options });
 	}
 }

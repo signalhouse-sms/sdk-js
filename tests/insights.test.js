@@ -92,3 +92,27 @@ test("getMessageInsight reads GET /insights/message and needs id", async () => {
 	await assert.rejects(domain.getMessageInsight({ groupId: "G0000001" }), /id/);
 	assert.equal(calls.length, 1);
 });
+
+test("getVoiceInsights reads GET /insights/voice with its periods and filters", async () => {
+	const { client, calls } = captureClient();
+	const domain = new Insights(client);
+	const query = {
+		groupId: "G0000001",
+		startDate: "2026-12-08T00:00:00-05:00",
+		endDate: "2026-12-14T23:59:59.999-05:00",
+		previousStartDate: "2026-12-01T00:00:00-05:00",
+		previousEndDate: "2026-12-07T23:59:59.999-05:00",
+		direction: "OUTBOUND",
+		callSource: "AI_VOICE,WEBRTC",
+		subgroupId: "S0000001",
+		number: "+15555550100",
+		carrier: "AT&T Wireless",
+	};
+	await domain.getVoiceInsights({ ...query, options: { token: "session" } });
+	assert.equal(calls[0].request.method, "GET");
+	assert.equal(calls[0].request.token, "session");
+	assert.equal(pathname(calls[0].path), "/insights/voice");
+	assert.deepEqual(Object.fromEntries(params(calls[0].path)), query);
+	await domain.getVoiceInsights({ groupId: "G0000001", startDate: "2026-12-08", endDate: "2026-12-14" });
+	assert.equal(calls[1].path, "/insights/voice?groupId=G0000001&startDate=2026-12-08&endDate=2026-12-14");
+});

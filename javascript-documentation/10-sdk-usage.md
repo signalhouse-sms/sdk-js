@@ -201,9 +201,9 @@ if (ticket.success && ticket.data.kind === "session") {
 |--------|-----------|-------------|
 | `getTransactionHistory` | `{ groupId, subgroupId, entryType, transactionType, startDate, endDate }` | Get transaction history with filters |
 | `getWallet` | `{ groupId }` | Get wallet balance and settings |
-| `updateWallet` | `{ groupId, autoRechargeEnabled, autoRechargeThreshold, autoRechargeToAmount, primaryPaymentMethodId, secondaryPaymentMethodId }` | Update wallet auto-recharge settings |
+| `updateWallet` | `{ groupId, autoRechargeEnabled, autoRechargeThreshold, autoRechargeToAmount, primaryPaymentMethodId, secondaryPaymentMethodId }` | Update wallet auto-recharge settings. The payment methods must already be attached (`addPaymentMethod`), otherwise 400 |
 | `getPaymentMethods` | `{ groupId }` | List saved payment methods |
-| `addFunds` | `{ groupId, amount, paymentMethodId }` | Add funds to wallet |
+| `addFunds` | `{ groupId, amount, paymentMethodId }` | Add funds to wallet. `paymentMethodId` must already be attached (`addPaymentMethod`), otherwise 400 |
 | `addPaymentMethod` | `{ groupId, paymentMethodId }` | Save a new payment method |
 | `removePaymentMethod` | `{ groupId, paymentMethodId }` | Remove a saved payment method |
 | `getInvoiceDetails` | `{ groupId, subgroupId, startDate, endDate }` | Get invoice/billing details |
@@ -365,6 +365,7 @@ Roles: api, admin, developer, billing, user. Rates are percentages, unrounded; `
 | `getInsightReport` | `{ groupId, level, id, windowDays, startDate, endDate, dateBounds }` | `GET /insights`. Report for a campaign, brand, subgroup or the account over 1, 7 or 30 days (default 7); `level` required, `id` required below account. `status` is ready, collecting or disabled |
 | `getReplyInsights` | `{ groupId, startDate, endDate, dateBounds, subgroupId, brandId, campaignId, phoneNumber, carrier, channel, region }` | `GET /insights/replies`. What replies were about: counts, sentiment, themes, up to 3 notable items. Range at most 31 days; `carrier` takes an array (a comma is part of a carrier name) |
 | `getMessageInsight` | `{ groupId, id }` | `GET /insights/message`. AI read of one message: a reply's intent, or a sent message's template figures for the last 7 days |
+| `getVoiceInsights` | `{ groupId, startDate, endDate, previousStartDate, previousEndDate, direction, callSource, subgroupId, number, carrier }` | `GET /insights/voice`. What needs attention on calls against the period before: alerts, worst first, and a short AI summary. `status` is ready, collecting or disabled |
 
 ```javascript
 // Campaign report for the last 30 days
@@ -387,6 +388,13 @@ const replies = await signalHouse.insights.getReplyInsights({
 const insight = await signalHouse.insights.getMessageInsight({
   groupId: "G0000001",
   id: "messageObjectId",
+});
+
+// What needs attention on calls this week
+const voice = await signalHouse.insights.getVoiceInsights({
+  groupId: "G0000001",
+  startDate: "2026-12-08",
+  endDate: "2026-12-14",
 });
 ```
 
